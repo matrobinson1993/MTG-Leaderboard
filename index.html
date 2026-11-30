@@ -122,7 +122,7 @@
   <div class="tabs" id="tabs" role="group" aria-label="Track"></div>
   <main id="view"><div class="empty">Loading times…</div></main>
 
-  <footer>Data from motocrossthegame.com leaderboards · refreshes every 5 min</footer>
+  <footer>Times update when someone taps <b>MX Sync</b> on motocrossthegame.com · <a href="sync.html" style="color:var(--accent)">Set up sync</a></footer>
 </div>
 
 <script>
@@ -172,6 +172,7 @@ async function load(manual) {
     lastError = null;
   } catch (e) {
     lastError = e.message || 'Could not load';
+    if (/No data yet/.test(lastError)) lastError = 'No times yet. Tap MX Sync on motocrossthegame.com (see Set up sync below).';
     if (!data) data = store.get('payload', null);   // offline fallback
   }
   $('refresh').classList.remove('spin');
@@ -206,7 +207,7 @@ function render() {
   if (state.track !== 'overview' && !data.tracks.some(t => t.id === state.track)) state.track = 'overview';
 
   // status
-  const stale = (Date.now() - new Date(data.updated)) > 20 * 60000;
+  const stale = (Date.now() - new Date(data.updated)) > 24 * 3600000;
   $('updated').textContent = `Updated ${ago(data.updated)}`;
   $('dot').className = 'dot' + (lastError ? ' err' : stale ? ' stale' : '');
   $('banner').innerHTML = !API_URL

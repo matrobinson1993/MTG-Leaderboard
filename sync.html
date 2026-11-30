@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Set up Sync · Crew Times</title>
+<meta name="theme-color" content="#0d0e10">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--bg:#0d0e10;--panel:#16181c;--line:#2a2e35;--text:#f2f3f5;--muted:#8b919c;--accent:#ff5a1f;
+    --cond:"Barlow Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .wrap{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+  a{color:var(--accent)}
+  .back{font-size:14px;text-decoration:none}
+  .eyebrow{font:600 11px/1 var(--cond);letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-top:18px}
+  h1{font:800 36px/0.95 var(--cond);text-transform:uppercase;margin:6px 0 10px}
+  h2{font:800 20px/1 var(--cond);text-transform:uppercase;margin-bottom:10px}
+  p,li{color:#d4d7dc}
+  .muted{color:var(--muted);font-size:13px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0d0e10;color:var(--text);font:15px ui-monospace,Menlo,monospace}
+  .btn{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:999px;border:0;background:var(--accent);color:#111;
+    font:800 17px/1 var(--cond);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+  .btn.ghost{background:none;border:1px solid var(--line);color:var(--text)}
+  .btn[aria-disabled="true"]{opacity:.35;pointer-events:none}
+  ol{padding-left:20px} li{margin:6px 0}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tabs button{flex:1;padding:9px 0;border-radius:999px;border:1px solid var(--line);background:none;color:var(--muted);font:700 15px/1 var(--cond);cursor:pointer}
+  .tabs button[aria-pressed="true"]{background:var(--text);color:#111}
+  [hidden]{display:none!important}
+  .ok{color:#3ddc84;font-size:13px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">‹ Back to Crew Times</a>
+  <div class="eyebrow">One-time setup</div>
+  <h1>Sync bookmark</h1>
+  <p>The game site doesn't let other servers read its leaderboards, so times come in from <b>your own browser</b>. You open the leaderboard, tap the <b>MX Sync</b> bookmark, and it sends the latest times to your sheet. The app updates within a few seconds.</p>
+
+  <div class="card">
+    <h2>1 · Enter your sync key</h2>
+    <label for="key">Sync key (it's <code>SYNC_KEY</code> near the top of your Apps Script)</label>
+    <input id="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="paste key here">
+    <p class="muted" style="margin-top:8px">It's only saved on this device, never in your GitHub files.</p>
+  </div>
+
+  <div class="card">
+    <h2>2 · Add the bookmark</h2>
+    <div class="tabs" role="group">
+      <button data-os="desktop" aria-pressed="true">Computer</button>
+      <button data-os="iphone" aria-pressed="false">iPhone</button>
+      <button data-os="android" aria-pressed="false">Android</button>
+    </div>
+
+    <div data-for="desktop">
+      <ol>
+        <li>Show your bookmarks bar (Ctrl/Cmd + Shift + B).</li>
+        <li>Drag this button onto the bookmarks bar:</li>
+      </ol>
+      <a class="btn" id="drag" href="#" aria-disabled="true" onclick="event.preventDefault();alert('Drag me to your bookmarks bar. Don\'t click.')">MX Sync</a>
+    </div>
+
+    <div data-for="iphone" hidden>
+      <ol>
+        <li>Tap <b>Copy code</b> below.</li>
+        <li>In Safari, open any page and tap <b>Share → Add Bookmark</b>. Name it <b>MX Sync</b> and save.</li>
+        <li>Open <b>Bookmarks</b>, tap <b>Edit</b>, tap <b>MX Sync</b>, clear the address and paste the code. Tap Done.</li>
+      </ol>
+    </div>
+
+    <div data-for="android" hidden>
+      <ol>
+        <li>Tap <b>Copy code</b> below.</li>
+        <li>In Chrome, bookmark any page (☆). Then go to <b>⋮ → Bookmarks</b>, edit it, name it <b>MX Sync</b>, and paste the code into the URL field.</li>
+      </ol>
+    </div>
+
+    <button class="btn ghost" id="copy" aria-disabled="true">Copy code</button><span class="ok" id="copied" hidden>Copied ✓</span>
+  </div>
+
+  <div class="card">
+    <h2>3 · Sync any time</h2>
+    <ol>
+      <li>Open <a href="https://www.motocrossthegame.com/leaderboard" target="_blank" rel="noopener">motocrossthegame.com/leaderboard</a>.</li>
+      <li>Tap <b>MX Sync</b>. On Android, type <b>MX Sync</b> in the address bar and tap the bookmark that comes up.</li>
+      <li>An orange box shows progress. It takes about 10 seconds and ends with <b>✓ Synced</b>.</li>
+    </ol>
+    <p class="muted" style="margin-top:8px">Any of the 3 riders can set this up on their own phone. Everyone needs the same sync key.</p>
+  </div>
+</div>
+
+<script>
+// Paste your Apps Script web app URL (ends in /exec). Same as API_URL in index.html.
+const EXEC_URL = 'https://script.google.com/macros/s/AKfycbyqehIo-a8fyIaTblepnb3pqqM9ah_jyGov4V3kvOqTLhRYvnkifqc7GRz-5rz3jlUx/exec';
+
+// The code that runs when you tap the bookmark (on motocrossthegame.com).
+const TEMPLATE = `(async()=>{
+const EXEC=__EXEC__,KEY=__KEY__;
+if(!/(^|\\.)motocrossthegame\\.com$/.test(location.hostname)){alert('Open motocrossthegame.com first, then tap MX Sync.');return}
+const T=['swedishmidsummercarnage','linkopings_ms','rodeby_ck','green_peaks','pacific_crown','estrella_mx'],K=['C250F','C450F'];
+const box=document.createElement('div');
+box.style.cssText='position:fixed;z-index:2147483647;left:50%;top:16px;transform:translateX(-50%);max-width:90vw;background:#16181c;color:#fff;border:2px solid #ff5a1f;border-radius:12px;padding:12px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+document.body.appendChild(box);const say=t=>box.textContent='MX Sync: '+t;
+const boards=[];let n=0;
+try{
+for(const c of K)for(const t of T){n++;say('reading '+n+'/12…');
+const r=await fetch('/api/leaderboard?mode=TimeAttack&type=global&track='+t+'&circuit=0&category='+c+'&offset=0&limit=500',{credentials:'include'});
+if(!r.ok)throw new Error(t+' '+c+': HTTP '+r.status);
+const j=await r.json();
+boards.push({trackId:t,cls:c,total:j.total,entries:(j.entries||[]).map(e=>({rank:e.rank,playerId:e.playerId,displayName:e.displayName,gamertag:e.gamertag,country:e.country,platform:e.platform,timeMs:e.timeMs,bestLapMs:e.bestLapMs,penaltyMs:e.penaltyMs,crashes:e.crashes,incidentPoints:e.incidentPoints,bikeModel:e.bikeModel,recordedAt:e.recordedAt}))});
+await new Promise(r=>setTimeout(r,400));}
+say('sending to your sheet…');
+const body=JSON.stringify({key:KEY,boards});const h={'Content-Type':'text/plain;charset=utf-8'};let msg;
+try{const r=await fetch(EXEC,{method:'POST',body,headers:h});const j=await r.json();msg=j.ok?'✓ Synced '+j.count.toLocaleString()+' times':'✗ '+(j.error||'sheet rejected the data')}
+catch(e){await fetch(EXEC,{method:'POST',body,headers:h,mode:'no-cors'});msg='✓ Sent. Check the app in a few seconds.'}
+say(msg);
+}catch(e){say('failed. '+e.message)}
+setTimeout(()=>box.remove(),7000);
+})();`;
+
+const keyEl = document.getElementById('key');
+try { keyEl.value = localStorage.getItem('syncKey') || ''; } catch (e) {}
+
+function build() {
+  const key = keyEl.value.trim();
+  try { localStorage.setItem('syncKey', key); } catch (e) {}
+  const code = TEMPLATE.replace('__EXEC__', JSON.stringify(EXEC_URL)).replace('__KEY__', JSON.stringify(key))
+    .split('\n').map(l => l.trim()).join('');
+  const url = 'javascript:' + encodeURIComponent(code);
+  const drag = document.getElementById('drag'), copy = document.getElementById('copy');
+  drag.href = key ? url : '#';
+  drag.setAttribute('aria-disabled', String(!key));
+  copy.setAttribute('aria-disabled', String(!key));
+  copy.dataset.code = url;
+}
+keyEl.addEventListener('input', build);
+build();
+
+document.getElementById('copy').addEventListener('click', async e => {
+  const t = e.currentTarget.dataset.code;
+  try { await navigator.clipboard.writeText(t); }
+  catch (err) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
+  const ok = document.getElementById('copied'); ok.hidden = false; setTimeout(() => ok.hidden = true, 2500);
+});
+
+document.querySelectorAll('[data-os]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-os]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.querySelectorAll('[data-for]').forEach(d => d.hidden = d.dataset.for !== b.dataset.os);
+}));
+if (/iPhone|iPad/.test(navigator.userAgent)) document.querySelector('[data-os="iphone"]').click();
+else if (/Android/.test(navigator.userAgent)) document.querySelector('[data-os="android"]').click();
+</script>
+</body>
+</html>
