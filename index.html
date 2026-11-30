@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crew Times · MX</title>
+<meta name="theme-color" content="#0d0e10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crew Times">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  /* ====== SETTINGS ====== */
+  :root{
+    --bg:#0d0e10; --panel:#16181c; --panel-2:#1d2025; --line:#2a2e35;
+    --text:#f2f3f5; --muted:#8b919c; --dim:#5d636e;
+    --accent:#ff5a1f; --gold:#ffc93c; --silver:#c9d1dc; --bronze:#d98b4f;
+    --r1:#ff5a1f; --r2:#2ec4ff; --r3:#b8f03c;
+    --radius:14px;
+    --cond:"Barlow Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    min-height:100vh;
+  }
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 16px 48px}
+
+  /* header */
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:8px 0 18px}
+  .eyebrow{font:600 11px/1 var(--cond);letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+  h1{font:800 34px/0.95 var(--cond);letter-spacing:.01em;text-transform:uppercase;margin-top:6px}
+  .updated{font-size:12px;color:var(--muted);margin-top:6px;display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 3px rgba(61,220,132,.15)}
+  .dot.stale{background:var(--gold);box-shadow:0 0 0 3px rgba(255,201,60,.15)}
+  .dot.err{background:#ff4d4d;box-shadow:0 0 0 3px rgba(255,77,77,.15)}
+  .refresh{width:42px;height:42px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;flex:none}
+  .refresh svg{width:18px;height:18px}
+  .refresh.spin svg{animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* class switch */
+  .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:16px}
+  .seg button{padding:10px 0;border-radius:999px;font:800 20px/1 var(--cond);letter-spacing:.04em;color:var(--muted);transition:.15s}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:#111}
+
+  /* crew strip */
+  .crew{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+  .rc{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 12px 10px;position:relative;overflow:hidden;min-width:0}
+  .rc::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c)}
+  .rc .pos{font:800 13px/1 var(--cond);color:var(--muted);letter-spacing:.06em}
+  .rc .nm{font:700 19px/1.05 var(--cond);margin:4px 0 8px;overflow:hidden;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .rc .pts{font:800 26px/1 var(--cond);color:var(--c)}
+  .rc .pts small{font-size:12px;color:var(--muted);font-weight:600;margin-left:3px;letter-spacing:.06em}
+  .rc .meta{font-size:11px;color:var(--muted);margin-top:4px}
+
+  /* track tabs */
+  .tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font:700 15px/1 var(--cond);letter-spacing:.03em;color:var(--muted);white-space:nowrap}
+  .tabs button[aria-pressed="true"]{background:var(--text);color:#111;border-color:var(--text)}
+
+  /* cards */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:12px;overflow:hidden}
+  .card-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 14px 10px}
+  .card-h h2{font:800 22px/1 var(--cond);text-transform:uppercase;letter-spacing:.01em}
+  .card-h .sub{font-size:12px;color:var(--muted);white-space:nowrap}
+  .card-h.click{cursor:pointer}
+  .wr{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--panel-2);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .wr b{font:700 16px/1 var(--mono);color:var(--gold)}
+  .section-t{font:700 12px/1 var(--cond);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:14px 14px 8px}
+
+  /* rows */
+  .row{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+  .row .p{font:800 18px/1 var(--cond);text-align:center;color:var(--muted)}
+  .row .p.g1{color:var(--gold)} .row .p.g2{color:var(--silver)} .row .p.g3{color:var(--bronze)}
+  .row .who{min-width:0}
+  .row .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+  .row .d{font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .t{text-align:right}
+  .row .t b{font:600 15px/1 var(--mono);display:block}
+  .row .t span{font:12px/1 var(--mono);color:var(--muted);display:block;margin-top:4px}
+  .row.mine{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 18%,transparent),transparent 70%);box-shadow:inset 3px 0 0 var(--c)}
+  .row.mine .n{color:var(--c)}
+  .tag{font:700 10px/1 var(--cond);letter-spacing:.08em;padding:3px 5px;border-radius:4px;background:var(--panel-2);color:var(--muted);border:1px solid var(--line);flex:none}
+  .flag{font-size:13px;flex:none}
+  .none{padding:12px 14px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+
+  .banner{background:#2a2110;border:1px solid #5a4313;color:#ffd77a;border-radius:var(--radius);padding:10px 14px;font-size:13px;margin-bottom:14px}
+  .banner.err{background:#2a1212;border-color:#5a1f1f;color:#ff9c9c}
+  footer{color:var(--dim);font-size:12px;text-align:center;margin-top:24px}
+  .empty{text-align:center;color:var(--muted);padding:40px 0}
+
+  @media (min-width:600px){ h1{font-size:44px} .rc .nm{font-size:22px} .rc .pts{font-size:30px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Motocross The Game · Time Attack</div>
+      <h1>Crew Times</h1>
+      <div class="updated"><span class="dot" id="dot"></span><span id="updated">Loading…</span></div>
+    </div>
+    <button class="refresh" id="refresh" aria-label="Refresh">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+  </header>
+
+  <div id="banner"></div>
+
+  <div class="seg" role="group" aria-label="Bike class" id="classes"></div>
+  <div class="crew" id="crew"></div>
+  <div class="tabs" id="tabs" role="group" aria-label="Track"></div>
+  <main id="view"><div class="empty">Loading times…</div></main>
+
+  <footer>Data from motocrossthegame.com leaderboards · refreshes every 5 min</footer>
+</div>
+
+<script>
+/* ====== SETTINGS ====== */
+// Paste your Apps Script web app URL (ends in /exec). Leave empty to see demo data.
+const API_URL = 'https://script.google.com/macros/s/AKfycbyqehIo-a8fyIaTblepnb3pqqM9ah_jyGov4V3kvOqTLhRYvnkifqc7GRz-5rz3jlUx/exec';
+const AUTO_REFRESH_MIN = 5;
+const COLORS = ['var(--r1)', 'var(--r2)', 'var(--r3)', '#e86bff', '#ffd23f'];
+
+/* ====== STATE ====== */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+let data = null;
+let state = { cls: store.get('cls', '250F'), track: store.get('track', 'overview') };
+let lastError = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const flag = cc => cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 127397 + c.charCodeAt())) : '';
+const fmt = ms => { const m = Math.floor(ms / 60000), s = ((ms % 60000) / 1000).toFixed(3).padStart(6, '0'); return `${m}:${s}`; };
+const gap = ms => (ms >= 0 ? '+' : '−') + (Math.abs(ms) / 1000).toFixed(3);
+const num = n => Number(n).toLocaleString();
+const ago = iso => {
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+};
+const colorOf = name => COLORS[Math.max(0, data.crew.indexOf(name)) % COLORS.length];
+
+/* ====== DATA ====== */
+async function load(manual) {
+  $('refresh').classList.add('spin');
+  try {
+    if (!API_URL) {
+      data = demoData();
+    } else {
+      const res = await fetch(API_URL, { cache: 'no-store' });
+      const json = await res.json();
+      if (json.error) throw new Error(json.error);
+      data = json;
+      store.set('payload', json);
+    }
+    lastError = null;
+  } catch (e) {
+    lastError = e.message || 'Could not load';
+    if (!data) data = store.get('payload', null);   // offline fallback
+  }
+  $('refresh').classList.remove('spin');
+  render();
+}
+
+/* ====== DERIVED ====== */
+function boardsFor(cls) { return data.boards.filter(b => b.cls === cls); }
+
+function crewStandings(cls) {
+  const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+  const s = {};
+  data.crew.forEach(n => s[n] = { name: n, pts: 0, wins: 0, tracks: 0, rankSum: 0, best: null });
+  boardsFor(cls).forEach(b => {
+    [...b.crew].sort((x, y) => x.ms - y.ms).forEach((e, i) => {
+      const r = s[e.crew]; if (!r) return;
+      r.pts += PTS[i] || 0; if (i === 0) r.wins++; r.tracks++; r.rankSum += e.rank;
+      if (r.best == null || e.rank < r.best) r.best = e.rank;
+    });
+  });
+  return Object.values(s).sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.rankSum / (a.tracks || 1) - b.rankSum / (b.tracks || 1));
+}
+
+/* ====== RENDER ====== */
+function render() {
+  if (!data) {
+    $('view').innerHTML = `<div class="empty">${esc(lastError || 'No data yet')}</div>`;
+    $('updated').textContent = 'Not loaded'; $('dot').className = 'dot err';
+    return;
+  }
+  if (!data.classes.includes(state.cls)) state.cls = data.classes[0];
+  if (state.track !== 'overview' && !data.tracks.some(t => t.id === state.track)) state.track = 'overview';
+
+  // status
+  const stale = (Date.now() - new Date(data.updated)) > 20 * 60000;
+  $('updated').textContent = `Updated ${ago(data.updated)}`;
+  $('dot').className = 'dot' + (lastError ? ' err' : stale ? ' stale' : '');
+  $('banner').innerHTML = !API_URL
+    ? `<div class="banner">Demo data. Paste your Apps Script URL into <b>API_URL</b> in index.html to go live.</div>`
+    : lastError ? `<div class="banner err">Couldn't refresh (${esc(lastError)}). Showing last saved times.</div>` : '';
+
+  // class switch
+  $('classes').innerHTML = data.classes.map(c =>
+    `<button aria-pressed="${c === state.cls}" data-cls="${esc(c)}">${esc(c)}</button>`).join('');
+
+  // crew cards
+  const st = crewStandings(state.cls);
+  $('crew').innerHTML = st.map((r, i) => `
+    <div class="rc" style="--c:${colorOf(r.name)}">
+      <div class="pos">P${i + 1} · CREW</div>
+      <div class="nm">${esc(r.name)}</div>
+      <div class="pts">${r.pts}<small>PTS</small></div>
+      <div class="meta">${r.wins} win${r.wins === 1 ? '' : 's'} · best #${r.best ?? '–'}</div>
+    </div>`).join('') || '';
+
+  // track tabs
+  $('tabs').innerHTML = [`<button aria-pressed="${state.track === 'overview'}" data-track="overview">All tracks</button>`]
+    .concat(data.tracks.map(t => `<button aria-pressed="${state.track === t.id}" data-track="${esc(t.id)}">${esc(t.name)}</button>`)).join('');
+
+  $('view').innerHTML = state.track === 'overview' ? overview() : trackView(state.track);
+}
+
+function riderRow(e, pos, leaderMs, opts = {}) {
+  const mine = e.crew != null;
+  const pc = pos <= 3 ? ` g${pos}` : '';
+  const sub = opts.crewMode
+    ? `World #${num(e.rank)}${e.clean ? '' : ' · ' + [e.crashes ? `${e.crashes} crash` : '', e.penalty ? `+${e.penalty}s pen` : ''].filter(Boolean).join(', ')}`
+    : [e.crew && e.crew !== e.rider ? e.rider : '', e.bike].filter(Boolean).join(' · ');
+  const right2 = leaderMs != null && e.ms !== leaderMs ? gap(e.ms - leaderMs) : (opts.crewMode ? 'Crew leader' : 'WR');
+  return `<div class="row${mine ? ' mine' : ''}"${mine ? ` style="--c:${colorOf(e.crew)}"` : ''}>
+    <div class="p${pc}">${pos}</div>
+    <div class="who">
+      <div class="n"><span class="flag">${flag(e.country)}</span><span>${esc(e.crew || e.rider)}</span>${e.clean ? '' : '<span class="tag">!</span>'}</div>
+      <div class="d">${esc(sub)}</div>
+    </div>
+    <div class="t"><b>${esc(e.time || fmt(e.ms))}</b><span>${right2}</span></div>
+  </div>`;
+}
+
+function crewBlock(b) {
+  const list = [...b.crew].sort((x, y) => x.ms - y.ms);
+  const missing = data.crew.filter(n => !list.some(e => e.crew === n));
+  const lead = list.length ? list[0].ms : null;
+  return list.map((e, i) => riderRow(e, i + 1, lead, { crewMode: true })).join('') +
+    missing.map(n => `<div class="none">${esc(n)}: no time in the top ${num(b.pulled)}</div>`).join('');
+}
+
+function overview() {
+  return boardsFor(state.cls).map(b => {
+    const wr = b.top[0];
+    return `<section class="card">
+      <div class="card-h click" data-track="${esc(b.trackId)}">
+        <h2>${flag(b.trackCountry)} ${esc(b.track)}</h2><span class="sub">${num(b.total)} riders ›</span>
+      </div>
+      ${crewBlock(b)}
+      ${wr ? `<div class="wr"><span>WR · ${esc(wr.rider)}</span><b>${esc(wr.time)}</b></div>` : ''}
+    </section>`;
+  }).join('');
+}
+
+function trackView(id) {
+  const b = boardsFor(state.cls).find(x => x.trackId === id);
+  if (!b) return `<div class="empty">No data for this track.</div>`;
+  const wrMs = b.top[0] ? b.top[0].ms : null;
+  return `
+    <section class="card">
+      <div class="card-h"><h2>${flag(b.trackCountry)} ${esc(b.track)}</h2><span class="sub">${esc(b.cls)} · ${num(b.total)} riders</span></div>
+      <div class="section-t">Our crew</div>
+      ${crewBlock(b)}
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Top ${b.top.length}</h2><span class="sub">World</span></div>
+      ${b.top.map(e => riderRow(e, e.rank, wrMs)).join('')}
+    </section>`;
+}
+
+/* ====== EVENTS ====== */
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-cls]'), t = e.target.closest('[data-track]');
+  if (c) { state.cls = c.dataset.cls; store.set('cls', state.cls); render(); }
+  else if (t) {
+    state.track = t.dataset.track; store.set('track', state.track); render();
+    if (t.closest('.card')) window.scrollTo({ top: $('tabs').offsetTop - 10, behavior: 'smooth' });
+    $('tabs').querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }
+});
+$('refresh').addEventListener('click', () => load(true));
+setInterval(() => { if (!document.hidden) load(); }, AUTO_REFRESH_MIN * 60000);
+setInterval(() => data && ($('updated').textContent = `Updated ${ago(data.updated)}`), 30000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && data && Date.now() - new Date(data.updated) > AUTO_REFRESH_MIN * 60000) load();
+});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ====== DEMO DATA (used only when API_URL is empty) ====== */
+function demoData() {
+  const tracks = [
+    { id: 'swedishmidsummercarnage', name: 'Swedish Midsummer Carnage', country: 'SE', base: 48897 },
+    { id: 'linkopings_ms', name: 'Linköpings MS', country: 'SE', base: 90287 },
+    { id: 'rodeby_ck', name: 'Rödeby CK', country: 'SE', base: 72410 },
+    { id: 'green_peaks', name: 'Green Peaks', country: '', base: 81230 },
+    { id: 'pacific_crown', name: 'Pacific Crown', country: '', base: 66150 },
+    { id: 'estrella_mx', name: 'Estrella MX', country: 'US', base: 77890 },
+  ];
+  const crew = ['Rider One', 'Rider Two', 'Rider Three'];
+  const pool = ['JéJé', 'Dorian', '6rpvz7', 'Nayne', 'Cxrbon', 'Cam', 'Holeshot', 'Brappp', 'Whip11', 'ScrubLord', 'Sendit', 'Roost', 'Berm', 'Ruts', 'Gate Drop', 'Moto Kid', 'Triple', 'Scrub', 'Wall Jump', 'Rhythm', 'Sandy', 'Whoops', 'Throttle', 'Clutch', 'Pinned'];
+  const cc = ['CA', 'FR', 'AU', 'US', 'SE', 'NZ', 'GB', 'BE'];
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const boards = [];
+  ['250F', '450F'].forEach((cls, ci) => tracks.forEach(t => {
+    const base = t.base - ci * 900;
+    const top = pool.map((n, i) => ({ rider: n, ms: Math.round(base + i * (120 + rnd() * 140) + (i ? rnd() * 80 : 0)) }))
+      .sort((a, b) => a.ms - b.ms).map((e, i) => ({
+        rank: i + 1, rider: e.rider, country: cc[(i + ci) % cc.length], ms: e.ms, time: fmt(e.ms),
+        clean: rnd() > .2, crashes: rnd() > .8 ? 1 : 0, penalty: 0, bike: cls === '250F' ? 'VMX250F' : 'VMX450F', crew: null,
+      }));
+    const crewEntries = crew.map((n, i) => {
+      if (t.id === 'pacific_crown' && i === 2) return null;            // demo: one missing time
+      const rank = Math.round(8 + rnd() * 300);
+      const ms = Math.round(base + rank * 70 + rnd() * 50);
+      return { rank, rider: n, country: 'AU', ms, time: fmt(ms), clean: rnd() > .3, crashes: rnd() > .7 ? 1 : 0, penalty: 0, bike: cls === '250F' ? 'VMX250F' : 'VMX450F', crew: n };
+    }).filter(Boolean);
+    crewEntries.forEach(e => { if (e.rank <= top.length) top[e.rank - 1] = { ...e }; });
+    boards.push({ cls, track: t.name, trackId: t.id, trackCountry: t.country, total: Math.round(4000 + rnd() * 6000), pulled: 500, top, crew: crewEntries });
+  }));
+  return { updated: new Date(Date.now() - 2 * 60000).toISOString(), crew, classes: ['250F', '450F'], tracks, boards };
+}
+
+load();
+</script>
+</body>
+</html>
