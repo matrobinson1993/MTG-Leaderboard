@@ -281,7 +281,7 @@ const MOODS = {};
 // (Add  mid: '-meh'  here once the 'meh' pictures exist.)
 const MOOD_PICS = { noob: '-sad' };
 // Middle place glares at the leader: '-up' when the list runs top to bottom,
-// '-side' (looking right, mirrored to look left) when riders sit side by side.
+// '-side' (looking left as you view it; mirrored when the king is on the right) when side by side.
 function avatarHat(name, size, r, look) {
   const hat = r === 'king' ? 'crown' : r === 'noob' ? 'jester' : null;
   const mood = MOODS[r];
@@ -298,7 +298,8 @@ function avatar(name, size, r, look) {
   let flip = false;
   if (!a.img && cartoonFor(name)) {
     let suffix = MOOD_PICS[r] || '';
-    if (r === 'mid' && look) { suffix = look === 'up' ? '-up' : '-side'; flip = look === 'left'; }
+    // the '-side' pictures look to the viewer's left; mirror them when the king is on the right
+    if (r === 'mid' && look) { suffix = look === 'up' ? '-up' : '-side'; flip = look === 'right'; }
     a.img = cartoonFor(name).replace('.jpg', suffix + '.jpg');
   }
   const c = getComputedStyle(document.documentElement).getPropertyValue(colorOf(name).replace(/var\((.*)\)/, '$1')).trim() || colorOf(name);
