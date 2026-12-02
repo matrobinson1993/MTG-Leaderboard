@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.2';
+  const CORE_VERSION = '2.3';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -34,6 +34,10 @@
   const FEED_MAX = 100;
   const HISTORY_DAYS = 8;
   const MTG_APPID = 3188660;   // Motocross The Game on Steam
+  // Steam profiles set here are used when Crew tab column D is empty (name, ignoring case/spaces/#tags).
+  const STEAM_LINKS = {
+    redvelvet: 'https://steamcommunity.com/profiles/76561199067924432',
+  };
   /* ====================== */
 
   const { setStatus, sleep } = ctx;
@@ -280,11 +284,14 @@
   async function readSteam() {
     const rows = ((full.tabs || {}).Crew || []).slice(1);
     const want = [];
+    const norm = x => String(x || '').toLowerCase().replace(/#.*$/, '').replace(/[^a-z0-9]/g, '');
     rows.forEach(r => {
-      const name = String(r[0] || '').trim(), v = String(r[3] || '').trim();
-      if (!name || !v) return;
+      const name = String(r[0] || '').trim();
+      if (!name) return;
       const c = crew.find(x => x.key === name.toLowerCase());
-      if (c) want.push({ c, v });
+      if (!c) return;
+      const v = String(r[3] || '').trim() || STEAM_LINKS[norm(c.name)] || STEAM_LINKS[norm(c.key)] || '';
+      if (v) want.push({ c, v });
     });
     if (!want.length) return { status: 'no-links', players: {} };
     setStatus('checking Steam…');
