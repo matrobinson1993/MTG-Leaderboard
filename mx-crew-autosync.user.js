@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         MX Crew Auto-Sync
 // @namespace    mtg-leaderboard
-// @version      1.3
-// @description  While the Motocross The Game leaderboard is open, sends the latest times to your Google Sheet every 5 minutes.
+// @version      1.5
+// @description  Sends Australian Time Attack times from the Motocross The Game leaderboard to your Google Sheet.
 // @match        https://www.motocrossthegame.com/leaderboard*
 // @match        https://motocrossthegame.com/leaderboard*
 // @grant        GM_xmlhttpRequest
@@ -30,6 +30,8 @@
     GM_setValue('syncKey', KEY);
   }
   const EVERY_MIN = 5;                      // sync + reload interval
+  const TOP_N = 25;                         // top times per board (the app shows 25)
+  const REGION = 'AU';                      // only riders from this country (2-letter code)
   /* ====================== */
 
   const TRACKS = ['swedishmidsummercarnage', 'linkopings_ms', 'rodeby_ck', 'green_peaks', 'pacific_crown', 'estrella_mx'];
@@ -43,6 +45,7 @@
     'box-shadow:0 6px 24px rgba(0,0,0,.5);pointer-events:none';
   document.body.appendChild(box);
   let status = 'starting…';
+  let secs = '';
   // Opened by the app's "Sync times" button: sync once, then close this tab.
   const ONE_SHOT = new URLSearchParams(location.search).has('mxsync');
   let nextAt = Date.now() + EVERY_MIN * 60000;
@@ -76,54 +79,139 @@
     }));
   }
 
+  // Runs async tasks with at most `n` in flight at once.
+  async function pool(tasks, n) {
+    const out = []; let i = 0;
+    await Promise.all(Array.from({ length: n }, async () => {
+      while (i < tasks.length) { const k = i++; out[k] = await tasks[k](); }
+    }));
+    return out;
+  }
+
+  /* ---- Region (Australia only) ----
+     The site's Country filter isn't documented, so on first run we try the likely ways of
+     asking for one country and keep the first one that returns only that country's riders.
+     If none work, we read the global board and keep just the region's riders (slower). */
+  const CANDIDATES = [
+    `type=global&country=${REGION}`, `type=country&country=${REGION}`, `type=national&country=${REGION}`,
+    `type=global&countryCode=${REGION}`, `type=regional&region=${REGION}`, `type=global&region=${REGION}`,
+    `type=country&countryCode=${REGION}`,
+  ];
+  const apiUrl = (q, t, c, o, l) => `/api/leaderboard?mode=TimeAttack&${q}&track=${t}&circuit=0&category=${c}&offset=${o}&limit=${l}`;
+  async function get(q, t, c, o, l) {
+    const r = await fetch(apiUrl(q, t, c, o, l), { credentials: 'include', cache: 'no-store' });
+    if (!r.ok) throw new Error(`site said HTTP ${r.status}`);
+    return r.json();
+  }
+  async function detectRegion() {
+    for (const [t, c] of [['linkopings_ms', 'C250F'], ['swedishmidsummercarnage', 'C250F'], ['estrella_mx', 'C450F']]) {
+      const g = await get('type=global', t, c, 0, 1);
+      for (const q of CANDIDATES) {
+        try {
+          const j = await get(q, t, c, 0, 50);
+          const list = j.entries || [];
+          if (list.length && list.every(e => e.country === REGION) && (j.total || 0) < (g.total || 0)) return q;
+        } catch (e) { /* that way isn't supported; try the next */ }
+      }
+    }
+    return 'filter';
+  }
+
   async function sync() {
-    const crew = await getCrew();                 // lowercase names from the Crew tab
+    const t0 = Date.now();
+    const crewP = getCrew();                      // fetched while the boards load
     const isMatch = (e, k) => [e.gamertag, e.displayName].some(v => v && String(v).toLowerCase() === k);
     const slim = e => ({
-      rank: e.rank, playerId: e.playerId, displayName: e.displayName, gamertag: e.gamertag,
+      rank: e.rank, worldRank: e.rank, playerId: e.playerId, displayName: e.displayName, gamertag: e.gamertag,
       country: e.country, platform: e.platform, timeMs: e.timeMs, bestLapMs: e.bestLapMs,
       penaltyMs: e.penaltyMs, crashes: e.crashes, incidentPoints: e.incidentPoints,
       bikeModel: e.bikeModel, recordedAt: e.recordedAt,
     });
-    const page = async (t, c, offset) => {
-      const r = await fetch(`/api/leaderboard?mode=TimeAttack&type=global&track=${t}&circuit=0&category=${c}&offset=${offset}&limit=500`,
-        { credentials: 'include', cache: 'no-store' });
-      if (!r.ok) throw new Error(`site said HTTP ${r.status}`);
-      return r.json();
-    };
 
-    const boards = [];
-    let n = 0;
-    for (const c of CLASSES) for (const t of TRACKS) {
-      status = `reading ${++n}/12…`; paint();
-      const j = await page(t, c, 0);
-      const total = j.total || 0;
-      const entries = (j.entries || []).map(slim);
+    let regionQ = GM_getValue('regionQ', '');
+    if (!regionQ) {
+      status = `finding the ${REGION} filter (first run only)…`; paint();
+      regionQ = await detectRegion();
+      GM_setValue('regionQ', regionQ);
+    }
+    const FILTER = regionQ === 'filter';
 
-      // Any crew rider not in the top 500? Keep reading down the board until they're all found.
-      let missing = crew.filter(k => !entries.some(e => isMatch(e, k)));
-      let offset = entries.length;
-      while (missing.length && offset < total) {
-        status = `finding crew on board ${n}/12 (rank ${offset.toLocaleString()} of ${total.toLocaleString()})…`; paint();
-        await sleep(250);
-        const p = await page(t, c, offset);
-        const list = p.entries || [];
-        if (!list.length) break;
-        const hits = list.filter(e => missing.some(k => isMatch(e, k)));
-        entries.push(...hits.map(slim));
-        missing = missing.filter(k => !hits.some(e => isMatch(e, k)));
-        offset += list.length;
+    // Where each crew rider was last time ("track|class|name" -> region rank), and boards where
+    // a rider had no time ("track|class|name" -> board size when checked).
+    const lastRank = GM_getValue('lastRank' + REGION, {});
+    const noTime = GM_getValue('noTime' + REGION, {});
+    let done = 0;
+
+    async function readBoard(t, c, crew) {
+      const byPos = new Map();                    // region rank -> entry
+      // Ranks are positions on the region's board; the global rank is kept as worldRank.
+      const add = (list, offset) => list.forEach((e, i) => { const x = slim(e); x.rank = offset + i + 1; byPos.set(x.rank, x); });
+      const id = k => `${t}|${c}|${k}`;
+      const found = k => [...byPos.values()].some(e => isMatch(e, k));
+      let total;
+
+      if (FILTER) {
+        const g = await get('type=global', t, c, 0, 500);
+        const offs = []; for (let o = 500; o < (g.total || 0); o += 500) offs.push(o);
+        const rest = await pool(offs.map(o => () => get('type=global', t, c, o, 500)), 3);
+        const mine = [g, ...rest].flatMap(p => p.entries || []).filter(e => e.country === REGION).sort((a, b) => a.rank - b.rank);
+        add(mine, 0);
+        total = mine.length;
+      } else {
+        const first = await get(regionQ, t, c, 0, TOP_N);
+        if ((first.entries || []).some(e => e.country && e.country !== REGION)) {
+          GM_setValue('regionQ', '');             // site changed; re-detect next time
+          throw new Error('country filter changed. Tap sync again');
+        }
+        total = first.total || 0;
+        add(first.entries || [], 0);
+        let missing = crew.filter(k => !found(k) && noTime[id(k)] !== total);
+
+        // 1) Look where each missing rider was last time (one page around their old rank).
+        const guesses = [...new Set(missing.filter(k => lastRank[id(k)]).map(k => Math.max(0, lastRank[id(k)] - 250)))];
+        for (const off of guesses) {
+          if (!missing.length) break;
+          add((await get(regionQ, t, c, off, 500)).entries || [], off);
+          missing = missing.filter(k => !found(k));
+        }
+        // 2) Still missing: scan the region's board, a few pages at a time.
+        if (missing.length) {
+          const offs = []; for (let o = 0; o < total; o += 500) offs.push(o);
+          for (let i = 0; i < offs.length && missing.length; i += 4) {
+            const part = offs.slice(i, i + 4);
+            const pages = await Promise.all(part.map(o => get(regionQ, t, c, o, 500)));
+            pages.forEach((p, j) => add(p.entries || [], part[j]));
+            missing = missing.filter(k => !found(k));
+          }
+        }
       }
 
-      boards.push({ trackId: t, cls: c, total, entries });
-      await sleep(300);
+      // Keep the top N plus crew riders only.
+      const entries = [...byPos.values()].sort((a, b) => a.rank - b.rank)
+        .filter(e => e.rank <= TOP_N || crew.some(k => isMatch(e, k)));
+      crew.forEach(k => {
+        const e = entries.find(x => isMatch(x, k));
+        if (e) { lastRank[id(k)] = e.rank; delete noTime[id(k)]; } else noTime[id(k)] = total;
+      });
+      status = `reading boards ${++done}/12…`; paint();
+      return { trackId: t, cls: c, total, entries };
     }
+
+    status = 'reading boards…'; paint();
+    const crew = await crewP;
+    const jobs = [];
+    for (const c of CLASSES) for (const t of TRACKS) jobs.push(() => readBoard(t, c, crew));
+    const boards = await pool(jobs, FILTER ? 2 : 4);
+    GM_setValue('lastRank' + REGION, lastRank);
+    GM_setValue('noTime' + REGION, noTime);
+
     status = 'sending…'; paint();
     const res = await post(JSON.stringify({ key: KEY, boards }));
     if (!res.ok) {
       if (res.error === 'Wrong sync key') GM_setValue('syncKey', '');   // ask again next time
       throw new Error(res.error || 'sheet rejected the data');
     }
+    secs = ((Date.now() - t0) / 1000).toFixed(0);
     return res.count;
   }
 
@@ -131,7 +219,7 @@
     await sleep(ONE_SHOT ? 1000 : 3000);       // let the page settle
     try {
       const count = await sync();
-      status = `✓ ${count.toLocaleString()} times at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      status = `✓ synced in ${secs}s at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     } catch (e) {
       status = `✗ ${e.message}`;
     }

@@ -136,6 +136,7 @@
 // Paste your Apps Script web app URL (ends in /exec). Leave empty to see demo data.
 const API_URL = 'https://script.google.com/macros/s/AKfycbyqehIo-a8fyIaTblepnb3pqqM9ah_jyGov4V3kvOqTLhRYvnkifqc7GRz-5rz3jlUx/exec';
 const AUTO_REFRESH_MIN = 5;
+const REGION = { code: 'AU', name: 'Australia', short: 'AUS' };   // must match REGION in the sync script
 const SITE_URL = 'https://www.motocrossthegame.com/leaderboard?mxsync=1';
 const SYNC_TIMEOUT_S = 240;
 const COLORS = ['var(--r1)', 'var(--r2)', 'var(--r3)', '#e86bff', '#ffd23f'];
@@ -247,9 +248,9 @@ function riderRow(e, pos, leaderMs, opts = {}) {
   const mine = e.crew != null;
   const pc = pos <= 3 ? ` g${pos}` : '';
   const sub = opts.crewMode
-    ? `World #${num(e.rank)}${e.clean ? '' : ' · ' + [e.crashes ? `${e.crashes} crash` : '', e.penalty ? `+${e.penalty}s pen` : ''].filter(Boolean).join(', ')}`
+    ? `${REGION.short} #${num(e.rank)}${e.clean ? '' : ' · ' + [e.crashes ? `${e.crashes} crash` : '', e.penalty ? `+${e.penalty}s pen` : ''].filter(Boolean).join(', ')}`
     : [e.crew && e.crew !== e.rider ? e.rider : '', e.bike].filter(Boolean).join(' · ');
-  const right2 = leaderMs != null && e.ms !== leaderMs ? gap(e.ms - leaderMs) : (opts.crewMode ? 'Crew leader' : 'WR');
+  const right2 = leaderMs != null && e.ms !== leaderMs ? gap(e.ms - leaderMs) : (opts.crewMode ? 'Crew leader' : 'Fastest');
   return `<div class="row${mine ? ' mine' : ''}"${mine ? ` style="--c:${colorOf(e.crew)}"` : ''}>
     <div class="p${pc}">${pos}</div>
     <div class="who">
@@ -273,10 +274,10 @@ function overview() {
     const wr = b.top[0];
     return `<section class="card">
       <div class="card-h click" data-track="${esc(b.trackId)}">
-        <h2>${flag(b.trackCountry)} ${esc(b.track)}</h2><span class="sub">${num(b.total)} riders ›</span>
+        <h2>${flag(b.trackCountry)} ${esc(b.track)}</h2><span class="sub">${num(b.total)} ${REGION.short} riders ›</span>
       </div>
       ${crewBlock(b)}
-      ${wr ? `<div class="wr"><span>WR · ${esc(wr.rider)}</span><b>${esc(wr.time)}</b></div>` : ''}
+      ${wr ? `<div class="wr"><span>${REGION.short} fastest · ${esc(wr.rider)}</span><b>${esc(wr.time)}</b></div>` : ''}
     </section>`;
   }).join('');
 }
@@ -287,12 +288,12 @@ function trackView(id) {
   const wrMs = b.top[0] ? b.top[0].ms : null;
   return `
     <section class="card">
-      <div class="card-h"><h2>${flag(b.trackCountry)} ${esc(b.track)}</h2><span class="sub">${esc(b.cls)} · ${num(b.total)} riders</span></div>
+      <div class="card-h"><h2>${flag(b.trackCountry)} ${esc(b.track)}</h2><span class="sub">${esc(b.cls)} · ${num(b.total)} ${REGION.short} riders</span></div>
       <div class="section-t">Our crew</div>
       ${crewBlock(b)}
     </section>
     <section class="card">
-      <div class="card-h"><h2>Top ${b.top.length}</h2><span class="sub">World</span></div>
+      <div class="card-h"><h2>Top ${b.top.length}</h2><span class="sub">${REGION.name}</span></div>
       ${b.top.map(e => riderRow(e, e.rank, wrMs)).join('')}
     </section>`;
 }
@@ -321,10 +322,10 @@ async function startSync() {
   if (!win) { syncMsg('Your browser blocked the sync tab. Allow pop-ups for this site and try again.', 'err'); return; }
   syncing = true;
   $('sync').classList.add('busy'); $('syncLabel').textContent = 'Syncing…';
-  syncMsg('Syncing from motocrossthegame.com. This usually takes 10–30 seconds.');
+  syncMsg('Syncing from motocrossthegame.com. This usually takes about 10 seconds.');
   const started = Date.now();
   while (Date.now() - started < SYNC_TIMEOUT_S * 1000) {
-    await new Promise(r => setTimeout(r, 3000));
+    await new Promise(r => setTimeout(r, 2000));
     try {
       const json = await (await fetch(API_URL, { cache: 'no-store' })).json();
       if (json.updated && json.updated !== before) {
