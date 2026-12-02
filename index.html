@@ -518,7 +518,7 @@ function profileQuip(name, rl, s, hrs, n) {
 const SWEAT = ['💦 Absolute sweat. Take a shower for once', '🌱 Absolute sweat. Go outside and touch grass',
   '☀️ Has he seen the sun this week?', '🪑 Room smells like a gaming chair', '🧴 Deodorant sponsorship incoming',
   '🍕 Lives on pizza and Time Attack', '🦇 Only comes out at night'];
-const SWEAT_HOURS = 50;   // most hours of the crew AND at least this many = certified sweat
+const SWEAT_HOURS = 0;    // whoever has the most hours of the crew is the certified sweat
 function profileExtra(s, all2w, hrs, name) {
   if (!s || s.private) return '';
   const sweat = s.hours != null && hrs.length > 1 && s.hours === Math.max(...hrs) && s.hours >= SWEAT_HOURS;
