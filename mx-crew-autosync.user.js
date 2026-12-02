@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MX Crew Auto-Sync
 // @namespace    mtg-leaderboard
-// @version      1.5
+// @version      1.6
 // @description  Sends Australian Time Attack times from the Motocross The Game leaderboard to your Google Sheet.
 // @match        https://www.motocrossthegame.com/leaderboard*
 // @match        https://motocrossthegame.com/leaderboard*
@@ -98,9 +98,27 @@
     `type=country&countryCode=${REGION}`,
   ];
   const apiUrl = (q, t, c, o, l) => `/api/leaderboard?mode=TimeAttack&${q}&track=${t}&circuit=0&category=${c}&offset=${o}&limit=${l}`;
-  async function get(q, t, c, o, l) {
+  // Paced requests: at most one every GAP_MS. If the site says "slow down" (HTTP 429),
+  // wait as long as it asks (or 5s, 10s, 20s…) and try again.
+  const GAP_MS = 400;
+  let nextSlot = 0;
+  async function get(q, t, c, o, l, tries = 0) {
+    const now = Date.now();
+    const slot = Math.max(now, nextSlot);
+    nextSlot = slot + GAP_MS;
+    if (slot > now) await sleep(slot - now);
     const r = await fetch(apiUrl(q, t, c, o, l), { credentials: 'include', cache: 'no-store' });
-    if (!r.ok) throw new Error(`site said HTTP ${r.status}`);
+    if (r.status === 429 && tries < 4) {
+      const ra = Number(r.headers.get('retry-after'));
+      const ms = ra > 0 ? ra * 1000 : 5000 * 2 ** tries;
+      const prev = status;
+      status = `site asked us to slow down, waiting ${Math.round(ms / 1000)}s…`; paint();
+      nextSlot = Math.max(nextSlot, Date.now() + ms);
+      await sleep(ms);
+      status = prev; paint();
+      return get(q, t, c, o, l, tries + 1);
+    }
+    if (!r.ok) { const err = new Error(`site said HTTP ${r.status}`); err.status = r.status; throw err; }
     return r.json();
   }
   async function detectRegion() {
@@ -111,7 +129,10 @@
           const j = await get(q, t, c, 0, 50);
           const list = j.entries || [];
           if (list.length && list.every(e => e.country === REGION) && (j.total || 0) < (g.total || 0)) return q;
-        } catch (e) { /* that way isn't supported; try the next */ }
+        } catch (e) {
+          if (!e.status || e.status === 429 || e.status >= 500) throw e;   // rate limit / outage: don't guess
+          /* 4xx: that way isn't supported; try the next */
+        }
       }
     }
     return 'filter';
@@ -128,11 +149,11 @@
       bikeModel: e.bikeModel, recordedAt: e.recordedAt,
     });
 
-    let regionQ = GM_getValue('regionQ', '');
+    let regionQ = GM_getValue('regionQ2', '');
     if (!regionQ) {
       status = `finding the ${REGION} filter (first run only)…`; paint();
       regionQ = await detectRegion();
-      GM_setValue('regionQ', regionQ);
+      GM_setValue('regionQ2', regionQ);
     }
     const FILTER = regionQ === 'filter';
 
@@ -140,6 +161,7 @@
     // a rider had no time ("track|class|name" -> board size when checked).
     const lastRank = GM_getValue('lastRank' + REGION, {});
     const noTime = GM_getValue('noTime' + REGION, {});
+    const lastTotal = GM_getValue('lastTotal' + REGION, {});
     let done = 0;
 
     async function readBoard(t, c, crew) {
@@ -148,24 +170,36 @@
       const add = (list, offset) => list.forEach((e, i) => { const x = slim(e); x.rank = offset + i + 1; byPos.set(x.rank, x); });
       const id = k => `${t}|${c}|${k}`;
       const found = k => [...byPos.values()].some(e => isMatch(e, k));
-      let total;
+      let total, sizeForNoTime;
 
       if (FILTER) {
-        const g = await get('type=global', t, c, 0, 500);
-        const offs = []; for (let o = 500; o < (g.total || 0); o += 500) offs.push(o);
-        const rest = await pool(offs.map(o => () => get('type=global', t, c, o, 500)), 3);
-        const mine = [g, ...rest].flatMap(p => p.entries || []).filter(e => e.country === REGION).sort((a, b) => a.rank - b.rank);
+        // No country filter on the site: read the global board in order, keeping only the
+        // region's riders, until we have the top N and every crew rider (or reach the end).
+        let off = 0, gTotal = Infinity;
+        const mine = [];
+        const haveAll = () => mine.length >= TOP_N && crew.every(k => mine.some(e => isMatch(e, k)) || noTime[id(k)] === gTotal);
+        while (off < gTotal && !haveAll()) {
+          const g = await get('type=global', t, c, off, 500);
+          gTotal = g.total || 0;
+          const list = g.entries || [];
+          if (!list.length) break;
+          mine.push(...list.filter(e => e.country === REGION));
+          off += list.length;
+        }
         add(mine, 0);
-        total = mine.length;
+        total = off >= gTotal ? mine.length : Math.max(mine.length, lastTotal[id('')] || mine.length);
+        lastTotal[id('')] = total;
+        sizeForNoTime = gTotal;
       } else {
         const first = await get(regionQ, t, c, 0, TOP_N);
         if ((first.entries || []).some(e => e.country && e.country !== REGION)) {
-          GM_setValue('regionQ', '');             // site changed; re-detect next time
+          GM_setValue('regionQ2', '');             // site changed; re-detect next time
           throw new Error('country filter changed. Tap sync again');
         }
         total = first.total || 0;
+        sizeForNoTime = total;
         add(first.entries || [], 0);
-        let missing = crew.filter(k => !found(k) && noTime[id(k)] !== total);
+        let missing = crew.filter(k => !found(k) && noTime[id(k)] !== sizeForNoTime);
 
         // 1) Look where each missing rider was last time (one page around their old rank).
         const guesses = [...new Set(missing.filter(k => lastRank[id(k)]).map(k => Math.max(0, lastRank[id(k)] - 250)))];
@@ -191,7 +225,7 @@
         .filter(e => e.rank <= TOP_N || crew.some(k => isMatch(e, k)));
       crew.forEach(k => {
         const e = entries.find(x => isMatch(x, k));
-        if (e) { lastRank[id(k)] = e.rank; delete noTime[id(k)]; } else noTime[id(k)] = total;
+        if (e) { lastRank[id(k)] = e.rank; delete noTime[id(k)]; } else noTime[id(k)] = sizeForNoTime;
       });
       status = `reading boards ${++done}/12…`; paint();
       return { trackId: t, cls: c, total, entries };
@@ -201,9 +235,10 @@
     const crew = await crewP;
     const jobs = [];
     for (const c of CLASSES) for (const t of TRACKS) jobs.push(() => readBoard(t, c, crew));
-    const boards = await pool(jobs, FILTER ? 2 : 4);
+    const boards = await pool(jobs, 3);   // requests are paced by get()
     GM_setValue('lastRank' + REGION, lastRank);
     GM_setValue('noTime' + REGION, noTime);
+    GM_setValue('lastTotal' + REGION, lastTotal);
 
     status = 'sending…'; paint();
     const res = await post(JSON.stringify({ key: KEY, boards }));
