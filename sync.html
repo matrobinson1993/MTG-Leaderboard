@@ -42,6 +42,20 @@
   <h1>Sync bookmark</h1>
   <p>The game site doesn't let other servers read its leaderboards, so times come in from <b>your own browser</b>. You open the leaderboard, tap the <b>MX Sync</b> bookmark, and it sends the latest times to your sheet. The app updates within a few seconds.</p>
 
+  <div class="card" style="border-color:var(--accent)">
+    <h2>Android: Firefox + Tampermonkey (recommended)</h2>
+    <p>With this set up, the app's <b>Sync latest times</b> button works, and times also sync on their own whenever you open the leaderboard in Firefox.</p>
+    <ol>
+      <li>Install <b>Firefox</b> from the Play Store. Chrome on Android doesn't support add-ons.</li>
+      <li>In Firefox, go to <b>⋮ → Add-ons</b> and add <b>Tampermonkey</b>.</li>
+      <li>In Firefox, open <a href="mx-crew-autosync.user.js">this install link</a> and tap <b>Install</b>.</li>
+      <li>Open <a href="https://www.motocrossthegame.com/leaderboard" target="_blank" rel="noopener">the leaderboard</a> once and enter the sync key when asked.</li>
+      <li>Use this app in <b>Firefox</b>, and allow pop-ups for it if Firefox asks.</li>
+    </ol>
+  </div>
+
+  <p class="muted" style="margin-top:22px">No Tampermonkey? Use the bookmark below instead.</p>
+
   <div class="card">
     <h2>1 · Enter your sync key</h2>
     <label for="key">Sync key (it's <code>SYNC_KEY</code> near the top of your Apps Script)</label>
