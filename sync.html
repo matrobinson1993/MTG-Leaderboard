@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Set up Sync · Crew Times</title>
+<title>Set up sync · Crew Times</title>
 <meta name="theme-color" content="#0d0e10">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -39,12 +39,11 @@
 <div class="wrap">
   <a class="back" href="./">‹ Back to Crew Times</a>
   <div class="eyebrow">One-time setup</div>
-  <h1>Sync bookmark</h1>
-  <p>The game site doesn't let other servers read its leaderboards, so times come in from <b>your own browser</b>. You open the leaderboard, tap the <b>MX Sync</b> bookmark, and it sends the latest times to your sheet. The app updates within a few seconds.</p>
+  <h1>Set up sync</h1>
+  <p>The game site doesn't let other servers read its leaderboards, so your phone's browser does it. Once Tampermonkey is set up, times sync whenever you tap <b>Sync latest times</b> in the app or open the leaderboard in Firefox. Nothing else to tap.</p>
 
   <div class="card" style="border-color:var(--accent)">
-    <h2>Android: Firefox + Tampermonkey (recommended)</h2>
-    <p>With this set up, the app's <b>Sync latest times</b> button works, and times also sync on their own whenever you open the leaderboard in Firefox.</p>
+    <h2>Android: Firefox + Tampermonkey</h2>
     <ol>
       <li>Install <b>Firefox</b> from the Play Store. Chrome on Android doesn't support add-ons.</li>
       <li>In Firefox, go to <b>⋮ → Add-ons</b> and add <b>Tampermonkey</b>.</li>
@@ -54,7 +53,8 @@
     </ol>
   </div>
 
-  <p class="muted" style="margin-top:22px">No Tampermonkey? Use the bookmark below instead.</p>
+  <details style="margin-top:22px">
+  <summary class="muted" style="cursor:pointer">Can't use Tampermonkey? Use a Sync bookmark instead (manual)</summary>
 
   <div class="card">
     <h2>1 · Enter your sync key</h2>
@@ -106,6 +106,7 @@
     </ol>
     <p class="muted" style="margin-top:8px">Any of the 3 riders can set this up on their own phone. Everyone needs the same sync key.</p>
   </div>
+  </details>
 </div>
 
 <script>
