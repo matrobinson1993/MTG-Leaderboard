@@ -1,5 +1,5 @@
 // Caches the app shell so it opens offline. Live times always come from the network.
-const CACHE = 'crew-times-v8';
+const CACHE = 'crew-times-v9';
 const SHELL = ['./', 'index.html', 'sync.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
