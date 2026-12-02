@@ -478,6 +478,49 @@ function feedView(preview) {
 const steamOf = n => data && data.steam && data.steam.players ? data.steam.players[n] : null;
 const fmtH = h => h == null ? '–' : h >= 100 ? `${Math.round(h)}h` : `${h}h`;
 
+// Roast under each name: finishing position × Steam hours (most / middle / least of the crew).
+const PROFILE_BANTER = {
+  king: {
+    most:  ['💪 Put the hours in, wears the crown', '👑 No life, all crown', '🏆 Grinder and the king. Respect'],
+    mid:   ['👑 Solid hours, sitting on the throne', '😌 Balanced diet of laps and wins', '🧘 Just enough practice to rule'],
+    least: ['😎 Barely plays, still the king. Natural talent', '🤯 Least hours, most wins. Make it make sense', '🧬 Doesn\'t even practise. Disgusting talent'],
+    hidden:['🕵️ Hides his hours. Probably grinding in secret', '🤫 King with secret hours. Suspicious'],
+    none:  ['👑 The king. Bow down', '🏆 Top of the boys. For now'],
+  },
+  mid: {
+    most:  ['😬 Most hours and still chasing. Ouch', '🪑 All that seat time for second place?', '📈 Grinding hard, still not the king'],
+    mid:   ['😐 Mid hours, mid times. Perfectly balanced', '⚖️ Exactly average. Thanos would be proud', '🥪 Sandwiched in every way possible'],
+    least: ['🙃 Hardly plays, still beats someone. Not bad', '🥊 Part-timer punching above his weight', '😏 Low hours, still not last. Sneaky'],
+    hidden:['🙈 Hours hidden. Embarrassed?', '🤐 Won\'t show his hours. Mid behaviour'],
+    none:  ['😐 Mid. Just mid.', '🥈 First loser'],
+  },
+  noob: {
+    most:  ['🤡 Most hours on the bike, still last', '🔁 Thousands of laps, zero improvement', '🔑 Has he tried turning the bike on?'],
+    mid:   ['📉 Decent hours, terrible results', '🐢 Practising... just not getting faster', '🧱 Hitting the wall, both in game and in life'],
+    least: ['🤔 Least hours, slowest times. Coincidence?', '🎮 Maybe try playing the game?', '✅ Doesn\'t play, doesn\'t win. Checks out'],
+    hidden:['🫣 Hiding his hours. Smart move honestly', '🙊 Hours hidden, times not. Bad luck'],
+    none:  ['🐌 Get better noob', '🃏 Court jester of the crew'],
+  },
+};
+function profileQuip(name, rl, s, hrs, n) {
+  const pos = rl || 'king';                        // a crew of one is king by default
+  let tier = 'none';
+  if (s && s.private) tier = 'hidden';
+  else if (s && s.hours != null && hrs.length > 1) {
+    const max = Math.max(...hrs), min = Math.min(...hrs);
+    tier = s.hours === max ? 'most' : s.hours === min ? 'least' : 'mid';
+  }
+  return pick(PROFILE_BANTER[pos][tier], `${name}|${state.cls}|${pos}|${tier}`);
+}
+function profileExtra(s, all2w) {
+  if (!s || s.private) return '';
+  if (s.playing === 'MTG') return '👀 On the bike right now. Watch your times';
+  const top2w = Math.max(...all2w);
+  if (s.hours2w && s.hours2w === top2w && all2w.filter(x => x > 0).length > 1) return '🔥 Most laps of the crew in the last 2 weeks';
+  if (!s.hours2w && s.hours) return '🕸️ Hasn\'t ridden in 2 weeks. Scared?';
+  return '';
+}
+
 function profilesView() {
   const st = data.steam || { status: 'none', players: {} };
   const note = {
@@ -502,18 +545,12 @@ function profilesView() {
     if (s) chip = s.playing === 'MTG' ? '<span class="chip live">🟢 Riding MTG right now</span>'
       : s.playing ? `<span class="chip">🎮 Playing ${esc(s.playing)}</span>`
       : s.online ? '<span class="chip">🟡 Online</span>' : '<span class="chip">⚫ Offline</span>';
-    let quip = '';
-    if (s && s.hours != null && hrs.length > 1) {
-      if (s.hours === maxH && rl !== 'king') quip = '🤡 Most hours on the bike, still not the king';
-      else if (s.hours === minH && rl === 'king') quip = '😎 Barely plays, still the king. Natural talent';
-      else if (s.hours === maxH && rl === 'king') quip = '💪 Put the hours in, wears the crown';
-      else if (s.hours === minH && rl === 'noob') quip = '📉 Least hours, slowest times. Coincidence?';
-    }
-    if (!quip && s && s.hours2w === 0 && s.hours) quip = '🕸️ Hasn\'t touched it in 2 weeks. Scared?';
-    if (!quip && s && s.playing === 'MTG') quip = '👀 On the bike right now. Watch your times';
+    const quip = profileQuip(r.name, rl, s, hrs, standings.length);
+    const extra = profileExtra(s, standings.map(x => (steamOf(x.name) || {}).hours2w || 0));
     return `<div class="prof" style="--c:${colorOf(r.name)}">
       ${avatarHat(r.name, 96, rl, 'up')}
       <div class="pn">${esc(r.name)}</div>
+      ${quip ? `<div class="q" style="margin-top:6px">${esc(quip)}</div>` : ''}
       ${s && s.steamName ? `<div class="ps">Steam: ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.steamName)}</a>` : esc(s.steamName)}</div>` : ''}
       ${chip}
       <div class="stats">
@@ -526,7 +563,7 @@ function profilesView() {
       </div>
       <div class="ps" style="margin-top:10px">${r.wins} track win${r.wins === 1 ? '' : 's'} · ${boards.length}/${data.tracks.length} tracks ridden · ${pbs} PB${pbs === 1 ? '' : 's'} this week</div>
       ${s && s.private ? '<div class="ps">Steam game details are private, so hours are hidden.</div>' : ''}
-      ${quip ? `<div class="q">${esc(quip)}</div>` : ''}
+      ${extra ? `<div class="ps" style="margin-top:8px">${esc(extra)}</div>` : ''}
     </div>`;
   }).join('');
   return `${note ? `<div class="banner">${note}</div>` : ''}<section class="card" style="overflow:visible">${cards}</section>`;
