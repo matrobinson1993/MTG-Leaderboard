@@ -247,7 +247,7 @@ function helmet(c, n, size) {
   </g></svg>`;
 }
 // Hand-drawn cartoon faces for the boys (matched on name, ignoring case, spaces and #tags).
-const CARTOONS = { matrob: 'avatars/matrob.svg', jtrain: 'avatars/jtrain.svg', redvelvet: 'avatars/redvelvet.svg' };
+const CARTOONS = { matrob: 'avatars/matrob.jpg', jtrain: 'avatars/jtrain.jpg', redvelvet: 'avatars/redvelvet.jpg' };
 const norm = s => String(s || '').toLowerCase().replace(/#.*$/, '').replace(/[^a-z0-9]/g, '');
 function cartoonFor(name) {
   const i = data && data.crew ? data.crew.indexOf(name) : -1;
