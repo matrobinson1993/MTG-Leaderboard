@@ -1,6 +1,6 @@
 // Caches the app shell so it opens offline. Live times always come from the network.
-const CACHE = 'crew-times-v12';
-const SHELL = ['./', 'index.html', 'sync.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png'];
+const CACHE = 'crew-times-v14';
+const SHELL = ['./', 'index.html', 'sync.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png', 'avatars/matrob.svg', 'avatars/jtrain.svg', 'avatars/redvelvet.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs><clipPath id="c"><circle cx="60" cy="60" r="60"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="120" height="120" fill="#2a2e35" stroke="none"/>
+    <!-- white shirt, braces, bow tie -->
+    <path d="M8 124 C10 102 30 94 60 94 C90 94 110 102 112 124Z" fill="#f4f4f6"/>
+    <path d="M36 98 L44 124 M84 98 L76 124" stroke="#1a1a1a" stroke-width="6"/>
+    <path d="M60 99 L48 93 L48 105Z M60 99 L72 93 L72 105Z" fill="#1a1a1a"/>
+    <circle cx="60" cy="99" r="3" fill="#1a1a1a"/>
+    <!-- neck -->
+    <path d="M50 84 L50 95 L70 95 L70 84" fill="#f0bea4"/>
+    <!-- ears -->
+    <ellipse cx="34" cy="64" rx="5.5" ry="8.5" fill="#f0bea4"/>
+    <ellipse cx="86" cy="64" rx="5.5" ry="8.5" fill="#f0bea4"/>
+    <!-- head -->
+    <ellipse cx="60" cy="62" rx="26" ry="27" fill="#f6c8ae"/>
+    <!-- stubble -->
+    <path d="M38 74 C42 86 52 90 60 90 C68 90 78 86 82 74 C76 80 68 82 60 82 C52 82 44 80 38 74Z" fill="#b89480" fill-opacity=".45" stroke="none"/>
+    <!-- rosy cheeks -->
+    <ellipse cx="44" cy="70" rx="6" ry="4" fill="#ff8a80" fill-opacity=".45" stroke="none"/>
+    <ellipse cx="76" cy="70" rx="6" ry="4" fill="#ff8a80" fill-opacity=".45" stroke="none"/>
+    <!-- cheeky eyes -->
+    <path d="M43 60 C46 57 50 57 52 60" fill="none"/>
+    <circle cx="70" cy="59" r="2.6" fill="#1a1a1a" stroke="none"/>
+    <path d="M44 53 L52 52 M66 51 L75 53" stroke="#5a3e2b" stroke-width="3"/>
+    <!-- nose -->
+    <path d="M60 60 C57 67 57 70 62 70" fill="none"/>
+    <!-- lopsided grin -->
+    <path d="M47 75 C53 84 67 83 74 72 C66 77 54 77 47 75Z" fill="#fff"/>
+    <path d="M57 76 L57 80 M64 76 L63 80" stroke-width="1.2"/>
+    <!-- short brown hair, swept up at the front -->
+    <path d="M34 60 C30 42 38 30 50 30 C54 26 64 25 70 29 C80 29 88 38 86 60 C84 52 80 47 74 45 C72 40 66 40 62 42 C58 38 50 39 48 43 C42 43 37 49 34 60Z" fill="#5a3e2b"/>
+    <path d="M50 34 C54 31 58 31 61 33 M66 32 C70 31 74 33 76 36" stroke="#7a5640" stroke-width="2" fill="none"/>
+  </g>
+</svg>

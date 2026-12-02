@@ -108,7 +108,7 @@
   .mv{font:700 12px/1 var(--mono);margin-left:4px;white-space:nowrap}
   .mv.up{color:#3ddc84} .mv.down{color:#ff6b6b}
   /* PB feed */
-  .feed-i{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:start;padding:12px 14px;border-top:1px solid var(--line)}
+  .feed-i{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:start;padding:12px 14px;border-top:1px solid var(--line)}
   .feed-i .ic{font-size:20px;line-height:1.2;text-align:center}
   .feed-i .h{font-weight:700;color:var(--c)}
   .feed-i .l{font-size:13px;color:#d4d7dc;margin-top:2px}
@@ -130,6 +130,12 @@
   .h2h-row .a,.h2h-row .b{font:600 14px/1.2 var(--mono)} .h2h-row .b{text-align:right}
   .h2h-row .win{color:var(--c)} .h2h-row .lose{color:var(--dim)}
   .h2h-row .g{font:12px var(--mono);color:var(--muted);text-align:center}
+  /* avatars */
+  .av{display:inline-block;flex:none;border-radius:50%;object-fit:cover;vertical-align:middle;background:#22262c}
+  img.av{box-shadow:0 0 0 2px var(--c, transparent)}
+  .row .n .av{margin:2px 2px 2px 2px}
+  .rc-top{display:flex;align-items:center;gap:8px}
+  .score-av{display:grid;grid-template-columns:1fr auto 1fr;justify-items:center;padding:4px 14px 0}
   .banner{background:#2a2110;border:1px solid #5a4313;color:#ffd77a;border-radius:var(--radius);padding:10px 14px;font-size:13px;margin-bottom:14px}
   .banner.err{background:#2a1212;border-color:#5a1f1f;color:#ff9c9c}
   footer{color:var(--dim);font-size:12px;text-align:center;margin-top:24px}
@@ -222,6 +228,47 @@ async function load(manual) {
 /* ====== DERIVED ====== */
 function boardsFor(cls) { return data.boards.filter(b => b.cls === cls); }
 
+/* ====== AVATARS ======
+   Default: a cartoon helmet in the rider's colour with a race number.
+   Crew tab column C can set the number (e.g. 22) or a picture link (https://…). */
+function helmet(c, n, size) {
+  const fs = String(n).length > 2 ? 9 : 12;
+  return `<svg class="av" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="32" cy="32" r="32" fill="#22262c"/><g transform="translate(1 2)">
+  <path d="M12 37 C10 21 22 10 35 10 C46 10 54 18 55 29 L55 35 L45 36 L43 45 C39 52 28 54 20 50 C15 47 13 43 12 37Z" fill="${c}" stroke="#0d0e10" stroke-width="2"/>
+  <path d="M25 13 C34 9 48 11 58 17 L56 23 C48 19 37 18 29 19Z" fill="${c}" stroke="#0d0e10" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M13 29 C22 26 33 26 40 27 L40 33 C32 32 22 33 13.5 36Z" fill="#111"/>
+  <rect x="36" y="24" width="20" height="12" rx="5" fill="#111"/><rect x="38.5" y="26.5" width="15" height="7" rx="3.5" fill="#79d5ff"/>
+  <path d="M41 28 L45 28 L42.5 32.5 L40 32.5Z" fill="#fff" opacity=".75"/>
+  <path d="M43 39 L57 40 C57 45 55 49 51 51 L42 48Z" fill="${c}" stroke="#0d0e10" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M47 42 L54 42.5 M46.5 45 L53 45.5" stroke="#0d0e10" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M16 44 C22 47 30 47 38 44" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <text x="24" y="42" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="${fs}" fill="#fff" stroke="#0d0e10" stroke-width="0.8" paint-order="stroke">${esc(n)}</text>
+  </g></svg>`;
+}
+// Hand-drawn cartoon faces for the boys (matched on name, ignoring case, spaces and #tags).
+const CARTOONS = { matrob: 'avatars/matrob.svg', jtrain: 'avatars/jtrain.svg', redvelvet: 'avatars/redvelvet.svg' };
+const norm = s => String(s || '').toLowerCase().replace(/#.*$/, '').replace(/[^a-z0-9]/g, '');
+function cartoonFor(name) {
+  const i = data && data.crew ? data.crew.indexOf(name) : -1;
+  const key = i >= 0 && data.crewKeys ? data.crewKeys[i] : '';
+  return CARTOONS[norm(name)] || CARTOONS[norm(key)] || null;
+}
+function avatar(name, size) {
+  const a = Object.assign({}, (data && data.avatars && data.avatars[name]) || {});
+  if (!a.img && cartoonFor(name)) a.img = cartoonFor(name);
+  const c = getComputedStyle(document.documentElement).getPropertyValue(colorOf(name).replace(/var\((.*)\)/, '$1')).trim() || colorOf(name);
+  let n = a.num;
+  if (!n) { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) | 0; n = Math.abs(h) % 99 + 1; }
+  const svg = helmet(c, n, size);
+  if (a.img) {
+    const fallback = encodeURIComponent(svg);
+    return `<img class="av" style="--c:${colorOf(name)}" width="${size}" height="${size}" src="${esc(a.img)}" alt="" referrerpolicy="no-referrer"
+      onerror="this.outerHTML=decodeURIComponent('${fallback}')">`;
+  }
+  return svg;
+}
+
 /* ====== BANTER ====== */
 const BANTER = {
   king: ['👑 THE KING', '👑 Bow down', '👑 Throne secured', '👑 Untouchable', '👑 Built different', '👑 Holeshot royalty'],
@@ -280,7 +327,7 @@ function render() {
   const st = crewStandings(state.cls);
   $('crew').innerHTML = st.map((r, i) => `
     <div class="rc" style="--c:${colorOf(r.name)}">
-      <div class="pos">${i === 0 && st.length > 1 ? '👑 THE KING' : i === st.length - 1 && st.length > 1 ? '🐌 NOOB' : `P${i + 1} · MID`}</div>
+      <div class="rc-top">${avatar(r.name, 40)}<div class="pos">${i === 0 && st.length > 1 ? '👑 THE KING' : i === st.length - 1 && st.length > 1 ? '🐌 NOOB' : `P${i + 1} · MID`}</div></div>
       <div class="nm">${esc(r.name)}</div>
       <div class="pts">${r.pts}<small>PTS</small></div>
       <div class="meta">${r.wins} win${r.wins === 1 ? '' : 's'} · best #${r.best ?? '–'}</div>
@@ -308,7 +355,7 @@ function riderRow(e, pos, leaderMs, opts = {}) {
   return `<div class="row${mine ? ' mine' : ''}"${mine ? ` style="--c:${colorOf(e.crew)}"` : ''}>
     <div class="p${pc}">${pos}</div>
     <div class="who">
-      <div class="n"><span class="flag">${flag(e.country)}</span><span>${esc(e.crew || e.rider)}</span>${e.clean ? '' : '<span class="tag">!</span>'}</div>
+      <div class="n">${mine ? avatar(e.crew, 30) : `<span class="flag">${flag(e.country)}</span>`}<span>${esc(e.crew || e.rider)}</span>${e.clean ? '' : '<span class="tag">!</span>'}</div>
       <div class="d">${esc(sub)}${opts.crewMode ? moveTag(e.move) : ''}</div>
     </div>
     <div class="t"><b>${esc(e.time || fmt(e.ms))}</b><span>${right2}</span></div>
@@ -346,8 +393,8 @@ function feedItem(f) {
     ? `👑 Stole the crown from ${esc(f.from)}. ${esc(pick(BANTER.crown, seed).replace('{x}', f.from))}`
     : esc(pick(first ? BANTER.firstTime : BANTER.pb, seed));
   return `<div class="feed-i${f.tookCrown ? ' crown' : ''}" style="--c:${colorOf(f.rider)}">
-    <div class="ic">${ic}</div>
-    <div><div class="h">${esc(f.rider)} <span style="color:var(--muted);font-weight:500">· ${esc(f.track)} ${esc(f.cls)}</span></div>
+    <div class="ic">${avatar(f.rider, 32)}</div>
+    <div><div class="h">${ic} ${esc(f.rider)} <span style="color:var(--muted);font-weight:500">· ${esc(f.track)} ${esc(f.cls)}</span></div>
       <div class="l">${what}${rank}</div>
       <div class="q">${quip}</div></div>
     <div class="w">${ago(f.at)}</div>
@@ -400,6 +447,7 @@ function h2hView() {
     <div class="h2h-pick">
       <select data-h2h="0">${opts(a)}</select><span class="vs">VS</span><select data-h2h="1">${opts(b)}</select>
     </div>
+    <div class="score-av">${avatar(a, 48)}<span></span>${avatar(b, 48)}</div>
     <div class="score"><b style="color:${colorOf(a)}">${wa}</b><span class="dash">–</span><b style="color:${colorOf(b)}">${wb}</b></div>
     <div class="bar"><span style="width:${wa / total * 100}%;background:${colorOf(a)}"></span><span style="width:${wb / total * 100}%;background:${colorOf(b)}"></span></div>
     <div class="verdict">${esc(verdict)}</div>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs><clipPath id="c"><circle cx="60" cy="60" r="60"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="120" height="120" fill="#2a2e35" stroke="none"/>
+    <!-- black hoodie + strings -->
+    <path d="M4 124 C6 98 28 90 60 90 C92 90 114 98 116 124Z" fill="#1c1c20"/>
+    <path d="M30 98 C40 110 80 110 90 98" fill="none" stroke="#2c2c33" stroke-width="5"/>
+    <path d="M50 104 L49 118 M70 104 L71 118" stroke="#d9d9de" stroke-width="2"/>
+    <circle cx="50" cy="103" r="2.5" fill="none" stroke="#d9d9de" stroke-width="1.6"/>
+    <circle cx="70" cy="103" r="2.5" fill="none" stroke="#d9d9de" stroke-width="1.6"/>
+    <!-- neck with tattoo -->
+    <path d="M48 84 L48 96 C54 100 66 100 72 96 L72 84" fill="#f1c0a8"/>
+    <path d="M51 89 C54 92 57 88 60 91 C63 94 66 89 69 92 M52 95 C56 93 60 97 64 94" stroke="#6f6f78" stroke-width="1.6" fill="none"/>
+    <!-- ears -->
+    <ellipse cx="30" cy="58" rx="6" ry="9" fill="#f1c0a8"/>
+    <ellipse cx="90" cy="58" rx="6" ry="9" fill="#f1c0a8"/>
+    <!-- head (round) -->
+    <ellipse cx="60" cy="58" rx="29" ry="31" fill="#f6c9b2"/>
+    <!-- ginger beard -->
+    <path d="M31 62 C31 82 44 94 60 94 C76 94 89 82 89 62 C86 72 80 78 72 79 C66 76 54 76 48 79 C40 78 34 72 31 62Z" fill="#d66a2c"/>
+    <path d="M46 72 C52 67 68 67 74 72 C68 71 52 71 46 72Z" fill="#c95f25"/>
+    <!-- big toothy smile -->
+    <path d="M47 75 C52 85 68 85 73 75Z" fill="#fff"/>
+    <path d="M53 75 L53 80 M60 75 L60 82 M67 75 L67 80" stroke-width="1.2"/>
+    <!-- nose + nose ring -->
+    <path d="M60 54 C56 62 56 66 61 66" fill="none"/>
+    <circle cx="56.5" cy="66.5" r="3" fill="none" stroke="#cfd6de" stroke-width="1.8"/>
+    <!-- wide blue eyes -->
+    <ellipse cx="47" cy="50" rx="7" ry="6.5" fill="#fff"/>
+    <ellipse cx="73" cy="50" rx="7" ry="6.5" fill="#fff"/>
+    <circle cx="49" cy="51" r="3.6" fill="#5b9bd5" stroke="none"/>
+    <circle cx="75" cy="51" r="3.6" fill="#5b9bd5" stroke="none"/>
+    <circle cx="49.5" cy="51" r="1.6" fill="#1a1a1a" stroke="none"/>
+    <circle cx="75.5" cy="51" r="1.6" fill="#1a1a1a" stroke="none"/>
+    <!-- raised ginger brows -->
+    <path d="M39 39 C43 35 50 35 54 38 M66 38 C70 35 77 35 81 39" stroke="#d66a2c" stroke-width="3.5" fill="none"/>
+    <!-- short curly ginger hair, high forehead -->
+    <path d="M36 36 C34 24 44 14 56 16 C60 10 72 12 76 18 C86 18 90 28 86 36 C84 30 78 28 74 30 C72 26 66 26 64 29 C60 25 54 26 52 30 C48 27 42 29 42 33 C40 32 37 33 36 36Z" fill="#d66a2c"/>
+    <path d="M46 22 C48 20 51 21 50 24 M62 17 C64 15 67 16 66 19 M78 23 C80 22 82 24 80 26" stroke="#ef9a5c" stroke-width="2" fill="none"/>
+  </g>
+</svg>

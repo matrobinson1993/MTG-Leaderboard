@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.0';
+  const CORE_VERSION = '2.1';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -267,6 +267,22 @@
   };
 
   /* ================= 4. App data + readable tabs ================= */
+  // Crew tab column C (optional): a race number for the helmet, or a link to a picture.
+  function readAvatars() {
+    const rows = ((full.tabs || {}).Crew || []).slice(1);
+    const out = {};
+    rows.forEach(r => {
+      const name = String(r[0] || '').trim();
+      if (!name) return;
+      const c = crew.find(x => x.key === name.toLowerCase());
+      const v = String(r[2] || '').trim();
+      if (!c || !v) return;
+      if (/^https?:\/\//i.test(v)) out[c.name] = { img: v };
+      else if (/^\d{1,3}$/.test(v)) out[c.name] = { num: v };
+    });
+    return out;
+  }
+
   const toEntry = (e, wrMs) => {
     const m = crewOf(e);
     return {
@@ -300,6 +316,7 @@
     tracks: TRACKS.map(t => ({ id: t.id, name: t.name, country: t.country })),
     boards: appBoards,
     feed,
+    avatars: readAvatars(),
     core: CORE_VERSION,
   };
 

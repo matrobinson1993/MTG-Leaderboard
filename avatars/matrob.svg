@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs><clipPath id="c"><circle cx="60" cy="60" r="60"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="120" height="120" fill="#2a2e35" stroke="none"/>
+    <!-- hoodie -->
+    <path d="M8 124 C10 100 30 92 60 92 C90 92 110 100 112 124Z" fill="#6f6b73"/>
+    <!-- ears -->
+    <ellipse cx="32" cy="60" rx="6" ry="9" fill="#efc2a0"/>
+    <ellipse cx="88" cy="60" rx="6" ry="9" fill="#efc2a0"/>
+    <!-- head -->
+    <ellipse cx="60" cy="56" rx="27" ry="30" fill="#f2c9a7"/>
+    <!-- beard -->
+    <path d="M34 62 C34 78 40 104 60 112 C80 104 86 78 86 62 C82 70 76 74 70 74 L50 74 C44 74 38 70 34 62Z" fill="#a8703f"/>
+    <path d="M44 86 L46 98 M54 90 L55 104 M66 90 L65 104 M76 86 L74 98" stroke="#d29a5e" stroke-width="2" fill="none"/>
+    <!-- moustache + grin -->
+    <path d="M46 72 C52 66 68 66 74 72 C68 70 52 70 46 72Z" fill="#b97e48"/>
+    <path d="M48 74 C52 84 68 84 72 74 Z" fill="#fff"/>
+    <path d="M48 74 C52 84 68 84 72 74" fill="none"/>
+    <path d="M55 74 L55 79 M60 74 L60 80 M65 74 L65 79" stroke-width="1.2"/>
+    <!-- nose -->
+    <path d="M60 52 C56 60 56 64 61 64" fill="none"/>
+    <!-- smiling eyes -->
+    <path d="M42 51 C45 47 50 47 52 51 M68 51 C70 47 75 47 78 51" fill="none" stroke-width="2.2"/>
+    <!-- glasses: black top, clear bottom -->
+    <rect x="35" y="42" width="22" height="16" rx="3" fill="#bfe6ff" fill-opacity=".35"/>
+    <rect x="63" y="42" width="22" height="16" rx="3" fill="#bfe6ff" fill-opacity=".35"/>
+    <path d="M35 46 L35 44 C35 43 36 42 37 42 L55 42 C56 42 57 43 57 44 L57 46 M63 46 L63 44 C63 43 64 42 65 42 L83 42 C84 42 85 43 85 44 L85 46" stroke-width="5" fill="none"/>
+    <path d="M57 46 C59 44 61 44 63 46 M35 46 L30 47 M85 46 L90 47" stroke-width="3" fill="none"/>
+    <!-- messy curly hair with grey bits -->
+    <path d="M30 50 C24 36 30 22 42 20 C44 12 56 10 62 16 C68 10 82 12 84 22 C94 24 98 38 90 50 C88 42 84 38 78 37 C80 32 76 30 72 33 C68 28 62 30 60 34 C56 29 49 30 48 35 C44 32 38 34 38 40 C34 41 31 45 30 50Z" fill="#6e4b2e"/>
+    <path d="M40 26 C42 24 45 24 46 27 M56 18 C58 16 61 17 61 20 M74 20 C76 18 79 19 79 22 M86 34 C88 33 90 35 89 37" stroke="#b5a89a" stroke-width="2" fill="none"/>
+  </g>
+</svg>
