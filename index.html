@@ -83,7 +83,7 @@
   .section-t{font:700 12px/1 var(--cond);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:14px 14px 8px}
 
   /* rows */
-  .row{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+  .row{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
   .row .p{font:800 18px/1 var(--cond);text-align:center;color:var(--muted)}
   .row .p.g1{color:var(--gold)} .row .p.g2{color:var(--silver)} .row .p.g3{color:var(--bronze)}
   .row .who{min-width:0}
@@ -109,7 +109,7 @@
   .mv{font:700 12px/1 var(--mono);margin-left:4px;white-space:nowrap}
   .mv.up{color:#3ddc84} .mv.down{color:#ff6b6b}
   /* PB feed */
-  .feed-i{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:start;padding:12px 14px;border-top:1px solid var(--line)}
+  .feed-i{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:start;padding:12px 14px;border-top:1px solid var(--line)}
   .feed-i .ic{font-size:20px;line-height:1.2;text-align:center}
   .feed-i .h{font-weight:700;color:var(--c)}
   .feed-i .l{font-size:13px;color:#d4d7dc;margin-top:2px}
@@ -135,12 +135,13 @@
   .av{display:inline-block;flex:none;border-radius:50%;object-fit:cover;vertical-align:middle;background:#22262c}
   img.av{box-shadow:0 0 0 2px var(--c, transparent)}
   .row .n .av{margin:2px 2px 2px 2px}
-  .rc-top{display:flex;align-items:center;gap:8px;padding-top:18px}
+  .rc{text-align:center}
+  .rc-top{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:24px;text-align:center}
   .avw{position:relative;display:inline-block;flex:none;line-height:0}
   .avw .hat{position:absolute;left:50%;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
   .avw .hat.crown{transform:translateX(-50%) rotate(-14deg)}
   .avw .hat.jester{transform:translateX(-50%) rotate(10deg)}
-  .score-av{display:grid;grid-template-columns:1fr auto 1fr;justify-items:center;padding:26px 14px 0}
+  .score-av{display:grid;grid-template-columns:1fr auto 1fr;justify-items:center;padding:40px 14px 0}
   .banner{background:#2a2110;border:1px solid #5a4313;color:#ffd77a;border-radius:var(--radius);padding:10px 14px;font-size:13px;margin-bottom:14px}
   .banner.err{background:#2a1212;border-color:#5a1f1f;color:#ff9c9c}
   footer{color:var(--dim);font-size:12px;text-align:center;margin-top:24px}
@@ -354,7 +355,7 @@ function render() {
   const st = crewStandings(state.cls);
   $('crew').innerHTML = st.map((r, i) => `
     <div class="rc" style="--c:${colorOf(r.name)}">
-      <div class="rc-top">${avatarHat(r.name, 40, role(i, st.length))}<div class="pos">${i === 0 && st.length > 1 ? '👑 THE KING' : i === st.length - 1 && st.length > 1 ? '🐌 NOOB' : `P${i + 1} · MID`}</div></div>
+      <div class="rc-top">${avatarHat(r.name, 68, role(i, st.length))}<div class="pos">${i === 0 && st.length > 1 ? '👑 THE KING' : i === st.length - 1 && st.length > 1 ? '🐌 NOOB' : `P${i + 1} · MID`}</div></div>
       <div class="nm">${esc(r.name)}</div>
       <div class="pts">${r.pts}<small>PTS</small></div>
       <div class="meta">${r.wins} win${r.wins === 1 ? '' : 's'} · best #${r.best ?? '–'}</div>
@@ -382,7 +383,7 @@ function riderRow(e, pos, leaderMs, opts = {}) {
   return `<div class="row${mine ? ' mine' : ''}"${mine ? ` style="--c:${colorOf(e.crew)}"` : ''}>
     <div class="p${pc}">${pos}</div>
     <div class="who">
-      <div class="n">${mine ? avatarHat(e.crew, 30, opts.role) : `<span class="flag">${flag(e.country)}</span>`}<span class="nm-t">${esc(e.crew || e.rider)}</span>${e.clean ? '' : '<span class="tag">!</span>'}</div>
+      <div class="n">${mine ? avatarHat(e.crew, 40, opts.role) : `<span class="flag">${flag(e.country)}</span>`}<span class="nm-t">${esc(e.crew || e.rider)}</span>${e.clean ? '' : '<span class="tag">!</span>'}</div>
       <div class="d">${esc(sub)}${opts.crewMode ? moveTag(e.move) : ''}</div>
     </div>
     <div class="t"><b>${esc(e.time || fmt(e.ms))}</b><span>${right2}</span></div>
@@ -420,7 +421,7 @@ function feedItem(f) {
     ? `👑 Stole the crown from ${esc(f.from)}. ${esc(pick(BANTER.crown, seed).replace('{x}', f.from))}`
     : esc(pick(first ? BANTER.firstTime : BANTER.pb, seed));
   return `<div class="feed-i${f.tookCrown ? ' crown' : ''}" style="--c:${colorOf(f.rider)}">
-    <div class="ic">${avatar(f.rider, 32)}</div>
+    <div class="ic">${avatar(f.rider, 40)}</div>
     <div><div class="h">${ic} ${esc(f.rider)} <span style="color:var(--muted);font-weight:500">· ${esc(f.track)} ${esc(f.cls)}</span></div>
       <div class="l">${what}${rank}</div>
       <div class="q">${quip}</div></div>
@@ -474,7 +475,7 @@ function h2hView() {
     <div class="h2h-pick">
       <select data-h2h="0">${opts(a)}</select><span class="vs">VS</span><select data-h2h="1">${opts(b)}</select>
     </div>
-    <div class="score-av">${avatarHat(a, 48, wa > wb ? 'king' : wa < wb ? 'noob' : null)}<span></span>${avatarHat(b, 48, wb > wa ? 'king' : wb < wa ? 'noob' : null)}</div>
+    <div class="score-av">${avatarHat(a, 84, wa > wb ? 'king' : wa < wb ? 'noob' : null)}<span></span>${avatarHat(b, 84, wb > wa ? 'king' : wb < wa ? 'noob' : null)}</div>
     <div class="score"><b style="color:${colorOf(a)}">${wa}</b><span class="dash">–</span><b style="color:${colorOf(b)}">${wb}</b></div>
     <div class="bar"><span style="width:${wa / total * 100}%;background:${colorOf(a)}"></span><span style="width:${wb / total * 100}%;background:${colorOf(b)}"></span></div>
     <div class="verdict">${esc(verdict)}</div>
