@@ -137,7 +137,7 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbyqehIo-a8fyIaTblepnb3pqqM9ah_jyGov4V3kvOqTLhRYvnkifqc7GRz-5rz3jlUx/exec';
 const AUTO_REFRESH_MIN = 5;
 const SITE_URL = 'https://www.motocrossthegame.com/leaderboard?mxsync=1';
-const SYNC_TIMEOUT_S = 90;
+const SYNC_TIMEOUT_S = 240;
 const COLORS = ['var(--r1)', 'var(--r2)', 'var(--r3)', '#e86bff', '#ffd23f'];
 
 /* ====== STATE ====== */
@@ -265,7 +265,7 @@ function crewBlock(b) {
   const missing = data.crew.filter(n => !list.some(e => e.crew === n));
   const lead = list.length ? list[0].ms : null;
   return list.map((e, i) => riderRow(e, i + 1, lead, { crewMode: true })).join('') +
-    missing.map(n => `<div class="none">${esc(n)}: no time in the top ${num(b.pulled)}</div>`).join('');
+    missing.map(n => `<div class="none">${esc(n)}: no time on this track yet</div>`).join('');
 }
 
 function overview() {
@@ -321,7 +321,7 @@ async function startSync() {
   if (!win) { syncMsg('Your browser blocked the sync tab. Allow pop-ups for this site and try again.', 'err'); return; }
   syncing = true;
   $('sync').classList.add('busy'); $('syncLabel').textContent = 'Syncing…';
-  syncMsg('Syncing from motocrossthegame.com. This takes about 10 seconds.');
+  syncMsg('Syncing from motocrossthegame.com. This usually takes 10–30 seconds.');
   const started = Date.now();
   while (Date.now() - started < SYNC_TIMEOUT_S * 1000) {
     await new Promise(r => setTimeout(r, 3000));

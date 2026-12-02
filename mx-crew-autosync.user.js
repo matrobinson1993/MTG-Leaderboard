@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MX Crew Auto-Sync
 // @namespace    mtg-leaderboard
-// @version      1.2
+// @version      1.3
 // @description  While the Motocross The Game leaderboard is open, sends the latest times to your Google Sheet every 5 minutes.
 // @match        https://www.motocrossthegame.com/leaderboard*
 // @match        https://motocrossthegame.com/leaderboard*
@@ -64,25 +64,59 @@
     }));
   }
 
+  // Reads your Crew list from the sheet feed, so the sync knows who to look for.
+  function getCrew() {
+    return new Promise(resolve => GM_xmlhttpRequest({
+      method: 'GET', url: EXEC, timeout: 30000,
+      onload: r => {
+        try { const j = JSON.parse(r.responseText); resolve((j.crewKeys || j.crew || []).map(x => String(x).trim().toLowerCase()).filter(Boolean)); }
+        catch (e) { resolve([]); }
+      },
+      onerror: () => resolve([]), ontimeout: () => resolve([]),
+    }));
+  }
+
   async function sync() {
+    const crew = await getCrew();                 // lowercase names from the Crew tab
+    const isMatch = (e, k) => [e.gamertag, e.displayName].some(v => v && String(v).toLowerCase() === k);
+    const slim = e => ({
+      rank: e.rank, playerId: e.playerId, displayName: e.displayName, gamertag: e.gamertag,
+      country: e.country, platform: e.platform, timeMs: e.timeMs, bestLapMs: e.bestLapMs,
+      penaltyMs: e.penaltyMs, crashes: e.crashes, incidentPoints: e.incidentPoints,
+      bikeModel: e.bikeModel, recordedAt: e.recordedAt,
+    });
+    const page = async (t, c, offset) => {
+      const r = await fetch(`/api/leaderboard?mode=TimeAttack&type=global&track=${t}&circuit=0&category=${c}&offset=${offset}&limit=500`,
+        { credentials: 'include', cache: 'no-store' });
+      if (!r.ok) throw new Error(`site said HTTP ${r.status}`);
+      return r.json();
+    };
+
     const boards = [];
     let n = 0;
     for (const c of CLASSES) for (const t of TRACKS) {
       status = `reading ${++n}/12…`; paint();
-      const r = await fetch(`/api/leaderboard?mode=TimeAttack&type=global&track=${t}&circuit=0&category=${c}&offset=0&limit=500`,
-        { credentials: 'include', cache: 'no-store' });
-      if (!r.ok) throw new Error(`site said HTTP ${r.status}`);
-      const j = await r.json();
-      boards.push({
-        trackId: t, cls: c, total: j.total,
-        entries: (j.entries || []).map(e => ({
-          rank: e.rank, playerId: e.playerId, displayName: e.displayName, gamertag: e.gamertag,
-          country: e.country, platform: e.platform, timeMs: e.timeMs, bestLapMs: e.bestLapMs,
-          penaltyMs: e.penaltyMs, crashes: e.crashes, incidentPoints: e.incidentPoints,
-          bikeModel: e.bikeModel, recordedAt: e.recordedAt,
-        })),
-      });
-      await sleep(400);
+      const j = await page(t, c, 0);
+      const total = j.total || 0;
+      const entries = (j.entries || []).map(slim);
+
+      // Any crew rider not in the top 500? Keep reading down the board until they're all found.
+      let missing = crew.filter(k => !entries.some(e => isMatch(e, k)));
+      let offset = entries.length;
+      while (missing.length && offset < total) {
+        status = `finding crew on board ${n}/12 (rank ${offset.toLocaleString()} of ${total.toLocaleString()})…`; paint();
+        await sleep(250);
+        const p = await page(t, c, offset);
+        const list = p.entries || [];
+        if (!list.length) break;
+        const hits = list.filter(e => missing.some(k => isMatch(e, k)));
+        entries.push(...hits.map(slim));
+        missing = missing.filter(k => !hits.some(e => isMatch(e, k)));
+        offset += list.length;
+      }
+
+      boards.push({ trackId: t, cls: c, total, entries });
+      await sleep(300);
     }
     status = 'sending…'; paint();
     const res = await post(JSON.stringify({ key: KEY, boards }));
