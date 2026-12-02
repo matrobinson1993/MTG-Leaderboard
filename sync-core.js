@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.1';
+  const CORE_VERSION = '2.2';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -33,6 +33,7 @@
   const MOVE_WINDOW_H = 24;    // rank movement is measured against this many hours ago
   const FEED_MAX = 100;
   const HISTORY_DAYS = 8;
+  const MTG_APPID = 3188660;   // Motocross The Game on Steam
   /* ====================== */
 
   const { setStatus, sleep } = ctx;
@@ -266,6 +267,64 @@
     return base - list[list.length - 1][1];
   };
 
+  /* ================= 3b. Steam (optional) =================
+     Crew tab column D: Steam profile link (or 17-digit Steam ID / custom URL name).
+     Requests go through the Google Sheet, which adds the Steam API key you saved on the setup page. */
+  const steamIds = st.steamIds || {};
+  async function steamGet(url) {
+    try {
+      const r = await sheetPost({ action: 'fetch', url });
+      return r.status === 200 ? JSON.parse(r.text) : { _status: r.status };
+    } catch (e) { return null; }
+  }
+  async function readSteam() {
+    const rows = ((full.tabs || {}).Crew || []).slice(1);
+    const want = [];
+    rows.forEach(r => {
+      const name = String(r[0] || '').trim(), v = String(r[3] || '').trim();
+      if (!name || !v) return;
+      const c = crew.find(x => x.key === name.toLowerCase());
+      if (c) want.push({ c, v });
+    });
+    if (!want.length) return { status: 'no-links', players: {} };
+    setStatus('checking Steam…');
+    const K = '{{secret:steam}}';
+    for (const w of want) {
+      const m = w.v.match(/profiles\/(\d{17})/) || w.v.match(/^(\d{17})$/);
+      if (m) { w.id = m[1]; continue; }
+      const vanity = ((w.v.match(/\/id\/([^/?#]+)/) || [])[1] || w.v).replace(/^@/, '').trim();
+      if (steamIds[vanity]) { w.id = steamIds[vanity]; continue; }
+      const j = await steamGet(`https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/?key=${K}&vanityurl=${encodeURIComponent(vanity)}`);
+      if (j && j._status === 403) return { status: 'bad-key', players: {} };
+      if (j && j.response && j.response.success === 1) w.id = steamIds[vanity] = j.response.steamid;
+    }
+    const found = want.filter(w => w.id);
+    if (!found.length) return { status: 'not-found', players: {} };
+    const sum = await steamGet(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${K}&steamids=${found.map(w => w.id).join(',')}`);
+    if (!sum || sum._status) return { status: sum && sum._status === 403 ? 'bad-key' : 'error', players: {} };
+    const players = (sum.response && sum.response.players) || [];
+    const out = {};
+    for (const w of found) {
+      const p = players.find(x => x.steamid === w.id) || {};
+      const g = await steamGet(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${K}&steamid=${w.id}&include_appinfo=1&include_played_free_games=1`);
+      const games = g && g.response && g.response.games;
+      const mtg = games && games.find(x => x.appid === MTG_APPID || /motocross the game/i.test(x.name || ''));
+      const playingMtg = p.gameid && (String(p.gameid) === String(MTG_APPID) || /motocross the game/i.test(p.gameextrainfo || ''));
+      out[w.c.name] = {
+        steamName: p.personaname || '', url: p.profileurl || '',
+        online: (p.personastate || 0) > 0,
+        playing: playingMtg ? 'MTG' : (p.gameextrainfo || null),
+        private: !games,
+        hours: mtg ? Math.round(mtg.playtime_forever / 6) / 10 : (games ? 0 : null),
+        hours2w: mtg && mtg.playtime_2weeks ? Math.round(mtg.playtime_2weeks / 6) / 10 : 0,
+        lastPlayed: mtg && mtg.rtime_last_played ? new Date(mtg.rtime_last_played * 1000).toISOString() : null,
+      };
+    }
+    return { status: 'ok', players: out };
+  }
+  let steam = { status: 'error', players: {} };
+  try { steam = await readSteam(); } catch (e) { /* Steam problems never break the sync */ }
+
   /* ================= 4. App data + readable tabs ================= */
   // Crew tab column C (optional): a race number for the helmet, or a link to a picture.
   function readAvatars() {
@@ -317,6 +376,7 @@
     boards: appBoards,
     feed,
     avatars: readAvatars(),
+    steam,
     core: CORE_VERSION,
   };
 
@@ -333,7 +393,9 @@
         f.oldMs == null ? '' : ((f.oldMs - f.newMs) / 1000).toFixed(3), f.oldRank == null ? '' : f.oldRank, f.newRank, f.from || ''])),
     'Status': [['Last sync', nowIso], ['Times saved', count], ['Riders in Crew tab', crew.length],
       ['Region', `${REGION.name} (${FILTER ? 'filtered from global board' : regionQ})`], ['Sync core', CORE_VERSION],
-      ['Sync took (s)', Math.round((Date.now() - t0) / 1000)]],
+      ['Sync took (s)', Math.round((Date.now() - t0) / 1000)], ['Steam', steam.status]],
+    'Steam': [['Rider', 'Steam name', 'MTG hours', 'Last 2 weeks (h)', 'Playing now', 'Profile private?']]
+      .concat(Object.keys(steam.players).map(n => { const x = steam.players[n]; return [n, x.steamName, x.hours == null ? '' : x.hours, x.hours2w, x.playing || '', x.private ? 'yes' : '']; })),
   };
   // Tabs from the old version of the sheet script, cleared so they don't show stale data.
   ['Boards', 'Riders', 'Crew Overall', 'Rank History'].forEach(n => { tabs[n] = [['No longer used. Safe to delete this tab.']]; });
@@ -342,7 +404,7 @@
   await sheetPost({
     action: 'save',
     count,
-    db: { app, feed, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ } },
+    db: { app, feed, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ, steamIds } },
     tabs,
   });
   return { count, secs: Math.round((Date.now() - t0) / 1000) };

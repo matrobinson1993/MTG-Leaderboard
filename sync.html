@@ -54,6 +54,17 @@
     </ol>
   </div>
 
+  <div class="card" id="steam">
+    <h2>Steam hours (optional)</h2>
+    <p>Paste your Steam Web API key once. It's saved privately in your Google Sheet and never goes on GitHub or the phones.</p>
+    <label for="sk" style="margin-top:10px">Sync key</label>
+    <input id="sk" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sync key">
+    <label for="steamkey" style="margin-top:10px">Steam Web API key (from steamcommunity.com/dev/apikey)</label>
+    <input id="steamkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="32 letters and numbers">
+    <button class="btn" id="savesteam">Save to sheet</button><span class="ok" id="steammsg"></span>
+    <p class="muted" style="margin-top:12px">Then put each rider's Steam profile link in <b>column D</b> of the Crew tab, and make sure their Steam <b>Game details</b> are set to <b>Public</b>. Hours show up after the next sync.</p>
+  </div>
+
   <details style="margin-top:22px">
   <summary class="muted" style="cursor:pointer">Can't use Tampermonkey? Use a Sync bookmark instead (manual)</summary>
 
@@ -138,6 +149,28 @@ say(msg);
 }catch(e){say('failed. '+e.message)}
 setTimeout(()=>box.remove(),7000);
 })();`;
+
+// ---- Steam key: sent straight to your Google Sheet ----
+(() => {
+  const sk = document.getElementById('sk'), st = document.getElementById('steamkey'), msg = document.getElementById('steammsg');
+  try { sk.value = localStorage.getItem('syncKey') || ''; } catch (e) {}
+  document.getElementById('savesteam').addEventListener('click', async () => {
+    const key = sk.value.trim(), value = st.value.trim();
+    if (!key || !value) { msg.textContent = 'Fill in both boxes'; msg.style.color = '#ff6b6b'; return; }
+    try { localStorage.setItem('syncKey', key); } catch (e) {}
+    msg.style.color = ''; msg.textContent = 'Saving…';
+    const body = JSON.stringify({ key, action: 'secret', name: 'steam', value });
+    const h = { 'Content-Type': 'text/plain;charset=utf-8' };
+    try {
+      const j = await (await fetch(EXEC_URL, { method: 'POST', body, headers: h })).json();
+      if (j.ok) { msg.textContent = 'Saved ✓'; st.value = ''; }
+      else { msg.textContent = '✗ ' + (j.error || 'not saved'); msg.style.color = '#ff6b6b'; }
+    } catch (e) {
+      await fetch(EXEC_URL, { method: 'POST', body, headers: h, mode: 'no-cors' });
+      msg.textContent = 'Sent ✓'; st.value = '';
+    }
+  });
+})();
 
 const keyEl = document.getElementById('key');
 try { keyEl.value = localStorage.getItem('syncKey') || ''; } catch (e) {}
