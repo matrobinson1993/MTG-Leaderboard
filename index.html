@@ -481,21 +481,24 @@ const fmtH = h => h == null ? '–' : h >= 100 ? `${Math.round(h)}h` : `${h}h`;
 // Roast under each name: finishing position × Steam hours (most / middle / least of the crew).
 const PROFILE_BANTER = {
   king: {
-    most:  ['💪 Put the hours in, wears the crown', '👑 No life, all crown', '🏆 Grinder and the king. Respect'],
+    most:  ['💪 Put the hours in, wears the crown', '👑 No life, all crown', '🏆 Grinder and the king. Respect',
+            '💦 Absolute sweat. Take a shower for once', '🌱 Absolute sweat. Go outside and touch grass'],
     mid:   ['👑 Solid hours, sitting on the throne', '😌 Balanced diet of laps and wins', '🧘 Just enough practice to rule'],
     least: ['😎 Barely plays, still the king. Natural talent', '🤯 Least hours, most wins. Make it make sense', '🧬 Doesn\'t even practise. Disgusting talent'],
     hidden:['🕵️ Hides his hours. Probably grinding in secret', '🤫 King with secret hours. Suspicious'],
     none:  ['👑 The king. Bow down', '🏆 Top of the boys. For now'],
   },
   mid: {
-    most:  ['😬 Most hours and still chasing. Ouch', '🪑 All that seat time for second place?', '📈 Grinding hard, still not the king'],
+    most:  ['😬 Most hours and still chasing. Ouch', '🪑 All that seat time for second place?', '📈 Grinding hard, still not the king',
+            '💦 All that sweating and still not the king', '🧼 Sweatiest of the crew and only second. Shower AND practise'],
     mid:   ['😐 Mid hours, mid times. Perfectly balanced', '⚖️ Exactly average. Thanos would be proud', '🥪 Sandwiched in every way possible'],
     least: ['🙃 Hardly plays, still beats someone. Not bad', '🥊 Part-timer punching above his weight', '😏 Low hours, still not last. Sneaky'],
     hidden:['🙈 Hours hidden. Embarrassed?', '🤐 Won\'t show his hours. Mid behaviour'],
     none:  ['😐 Mid. Just mid.', '🥈 First loser'],
   },
   noob: {
-    most:  ['🤡 Most hours on the bike, still last', '🔁 Thousands of laps, zero improvement', '🔑 Has he tried turning the bike on?'],
+    most:  ['🤡 Most hours on the bike, still last', '🔁 Thousands of laps, zero improvement', '🔑 Has he tried turning the bike on?',
+            '💦 Sweats the most, wins the least', '🌱 Touch grass, it might make you faster'],
     mid:   ['📉 Decent hours, terrible results', '🐢 Practising... just not getting faster', '🧱 Hitting the wall, both in game and in life'],
     least: ['🤔 Least hours, slowest times. Coincidence?', '🎮 Maybe try playing the game?', '✅ Doesn\'t play, doesn\'t win. Checks out'],
     hidden:['🫣 Hiding his hours. Smart move honestly', '🙊 Hours hidden, times not. Bad luck'],
@@ -512,8 +515,15 @@ function profileQuip(name, rl, s, hrs, n) {
   }
   return pick(PROFILE_BANTER[pos][tier], `${name}|${state.cls}|${pos}|${tier}`);
 }
-function profileExtra(s, all2w) {
+const SWEAT = ['💦 Absolute sweat. Take a shower for once', '🌱 Absolute sweat. Go outside and touch grass',
+  '☀️ Has he seen the sun this week?', '🪑 Room smells like a gaming chair', '🧴 Deodorant sponsorship incoming',
+  '🍕 Lives on pizza and Time Attack', '🦇 Only comes out at night'];
+const SWEAT_HOURS = 50;   // most hours of the crew AND at least this many = certified sweat
+function profileExtra(s, all2w, hrs, name) {
   if (!s || s.private) return '';
+  const sweat = s.hours != null && hrs.length > 1 && s.hours === Math.max(...hrs) && s.hours >= SWEAT_HOURS;
+  if (sweat && s.playing === 'MTG') return '👀💦 On the bike right now. Absolute sweat';
+  if (sweat) return pick(SWEAT, `${name}|${Math.floor(s.hours / 10)}`);
   if (s.playing === 'MTG') return '👀 On the bike right now. Watch your times';
   const top2w = Math.max(...all2w);
   if (s.hours2w && s.hours2w === top2w && all2w.filter(x => x > 0).length > 1) return '🔥 Most laps of the crew in the last 2 weeks';
@@ -546,7 +556,7 @@ function profilesView() {
       : s.playing ? `<span class="chip">🎮 Playing ${esc(s.playing)}</span>`
       : s.online ? '<span class="chip">🟡 Online</span>' : '<span class="chip">⚫ Offline</span>';
     const quip = profileQuip(r.name, rl, s, hrs, standings.length);
-    const extra = profileExtra(s, standings.map(x => (steamOf(x.name) || {}).hours2w || 0));
+    const extra = profileExtra(s, standings.map(x => (steamOf(x.name) || {}).hours2w || 0), hrs, r.name);
     return `<div class="prof" style="--c:${colorOf(r.name)}">
       ${avatarHat(r.name, 96, rl, 'up')}
       <div class="pn">${esc(r.name)}</div>
