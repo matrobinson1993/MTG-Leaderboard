@@ -280,27 +280,34 @@ const MOODS = {};
 // Expression pictures swapped in by position: avatars/<name>-sad.jpg for last place.
 // (Add  mid: '-meh'  here once the 'meh' pictures exist.)
 const MOOD_PICS = { noob: '-sad' };
-function avatarHat(name, size, r) {
+// Middle place glares at the leader: '-up' when the list runs top to bottom,
+// '-side' (looking right, mirrored to look left) when riders sit side by side.
+function avatarHat(name, size, r, look) {
   const hat = r === 'king' ? 'crown' : r === 'noob' ? 'jester' : null;
   const mood = MOODS[r];
-  if (!hat && !mood) return avatar(name, size, r);
+  if (!hat && !mood) return avatar(name, size, r, look);
   const w = Math.round(size * (hat === 'crown' ? .72 : .95));
   const top = Math.round(-size * (hat === 'crown' ? .42 : .52));
-  return `<span class="avw">${avatar(name, size, r)}`
+  return `<span class="avw">${avatar(name, size, r, look)}`
     + (hat ? `<span class="hat ${hat}" style="width:${w}px;top:${top}px">${HATS[hat]}</span>` : '')
     + (mood ? `<span class="mood" style="font-size:${Math.max(14, Math.round(size * .36))}px">${mood}</span>` : '')
     + `</span>`;
 }
-function avatar(name, size, r) {
+function avatar(name, size, r, look) {
   const a = Object.assign({}, (data && data.avatars && data.avatars[name]) || {});
-  if (!a.img && cartoonFor(name)) a.img = cartoonFor(name).replace('.jpg', (MOOD_PICS[r] || '') + '.jpg');
+  let flip = false;
+  if (!a.img && cartoonFor(name)) {
+    let suffix = MOOD_PICS[r] || '';
+    if (r === 'mid' && look) { suffix = look === 'up' ? '-up' : '-side'; flip = look === 'left'; }
+    a.img = cartoonFor(name).replace('.jpg', suffix + '.jpg');
+  }
   const c = getComputedStyle(document.documentElement).getPropertyValue(colorOf(name).replace(/var\((.*)\)/, '$1')).trim() || colorOf(name);
   let n = a.num;
   if (!n) { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) | 0; n = Math.abs(h) % 99 + 1; }
   const svg = helmet(c, n, size);
   if (a.img) {
     const fallback = encodeURIComponent(svg);
-    return `<img class="av" style="--c:${colorOf(name)}" width="${size}" height="${size}" src="${esc(a.img)}" alt="" referrerpolicy="no-referrer"
+    return `<img class="av" style="--c:${colorOf(name)}${flip ? ';transform:scaleX(-1)' : ''}" width="${size}" height="${size}" src="${esc(a.img)}" alt="" referrerpolicy="no-referrer"
       onerror="this.outerHTML=decodeURIComponent('${fallback}')">`;
   }
   return svg;
@@ -364,7 +371,7 @@ function render() {
   const st = crewStandings(state.cls);
   $('crew').innerHTML = st.map((r, i) => `
     <div class="rc" style="--c:${colorOf(r.name)}">
-      <div class="rc-top">${avatarHat(r.name, 68, role(i, st.length))}<div class="pos">${i === 0 && st.length > 1 ? '👑 THE KING' : i === st.length - 1 && st.length > 1 ? '🐌 NOOB' : `P${i + 1} · MID`}</div></div>
+      <div class="rc-top">${avatarHat(r.name, 68, role(i, st.length), i > 0 ? 'left' : 'right')}<div class="pos">${i === 0 && st.length > 1 ? '👑 THE KING' : i === st.length - 1 && st.length > 1 ? '🐌 NOOB' : `P${i + 1} · MID`}</div></div>
       <div class="nm">${esc(r.name)}</div>
       <div class="pts">${r.pts}<small>PTS</small></div>
       <div class="meta">${r.wins} win${r.wins === 1 ? '' : 's'} · best #${r.best ?? '–'}</div>
@@ -392,7 +399,7 @@ function riderRow(e, pos, leaderMs, opts = {}) {
   return `<div class="row${mine ? ' mine' : ''}"${mine ? ` style="--c:${colorOf(e.crew)}"` : ''}>
     <div class="p${pc}">${pos}</div>
     <div class="who">
-      <div class="n">${mine ? avatarHat(e.crew, 40, opts.role) : `<span class="flag">${flag(e.country)}</span>`}<span class="nm-t">${esc(e.crew || e.rider)}</span>${e.clean ? '' : '<span class="tag">!</span>'}</div>
+      <div class="n">${mine ? avatarHat(e.crew, 40, opts.role, 'up') : `<span class="flag">${flag(e.country)}</span>`}<span class="nm-t">${esc(e.crew || e.rider)}</span>${e.clean ? '' : '<span class="tag">!</span>'}</div>
       <div class="d">${esc(sub)}${opts.crewMode ? moveTag(e.move) : ''}</div>
     </div>
     <div class="t"><b>${esc(e.time || fmt(e.ms))}</b><span>${right2}</span></div>
