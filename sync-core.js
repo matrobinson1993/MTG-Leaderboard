@@ -37,6 +37,7 @@
   // Steam profiles set here are used when Crew tab column D is empty (name, ignoring case/spaces/#tags).
   const STEAM_LINKS = {
     redvelvet: 'https://steamcommunity.com/profiles/76561199067924432',
+    jtrain: 'https://steamcommunity.com/profiles/76561199070807491',
   };
   /* ====================== */
 
