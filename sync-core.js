@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.5';
+  const CORE_VERSION = '2.6';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -410,6 +410,11 @@
   ['Boards', 'Riders', 'Crew Overall', 'Rank History', 'Rider Pages', 'Rider Page Text'].forEach(n => { tabs[n] = [['No longer used. Safe to delete this tab.']]; });
 
   setStatus('saving…');
+  // Keep PB comments posted from the app: re-read them right before saving, so a
+  // comment written while this sync was running isn't lost.
+  let comments = (db.app && db.app.comments) || [];
+  try { const latest = await sheetGet(); comments = (latest.db && latest.db.app && latest.db.app.comments) || comments; } catch (e) {}
+  app.comments = comments;
   await sheetPost({
     action: 'save',
     count,

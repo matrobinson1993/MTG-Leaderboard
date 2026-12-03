@@ -175,6 +175,21 @@
   .tgrid button[aria-pressed="true"]{background:var(--text);color:#111;border-color:var(--text)}
   .tgrid .tn{display:block}
   .tgrid .kg{margin-top:auto;padding-top:16px}
+  /* PB comments */
+  .cbar{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .cbtn{padding:5px 10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);font-size:12px;color:#d4d7dc}
+  .cbtn[aria-pressed="true"]{border-color:var(--accent);color:var(--text)}
+  .rx{font-size:13px;padding:3px 8px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line)}
+  .thread{grid-column:1/-1;margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+  .cm{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:start;padding:6px 0}
+  .cm .who{font:700 13px/1.2 var(--cond);color:var(--c)} .cm .who span{color:var(--muted);font:400 11px/1 -apple-system,sans-serif;margin-left:4px}
+  .cm .tx{font-size:14px;color:#e6e8eb;word-break:break-word}
+  .cm.emo .tx{font-size:22px;line-height:1.1}
+  .cform{display:flex;gap:6px;margin-top:8px}
+  .cform input{flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0d0e10;color:var(--text);font-size:14px}
+  .cform button{padding:0 14px;border-radius:10px;background:var(--accent);color:#111;font:800 14px/1 var(--cond);text-transform:uppercase}
+  .cas{font-size:12px;color:var(--muted);margin-top:8px}
+  .cas select{background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:3px 6px}
   .banner{background:#2a2110;border:1px solid #5a4313;color:#ffd77a;border-radius:var(--radius);padding:10px 14px;font-size:13px;margin-bottom:14px}
   .banner.err{background:#2a1212;border-color:#5a1f1f;color:#ff9c9c}
   footer{color:var(--dim);font-size:12px;text-align:center;margin-top:24px}
@@ -495,9 +510,78 @@ function feedItem(f) {
     <div class="ic">${avatar(f.rider, 40)}</div>
     <div><div class="h">${ic} ${esc(f.rider)} <span style="color:var(--muted);font-weight:500">· ${esc(f.track)} ${esc(f.cls)}</span></div>
       <div class="l">${what}${rank}</div>
-      <div class="q">${quip}</div></div>
+      <div class="q">${quip}</div>
+      ${commentBar(f)}</div>
     <div class="w">${ago(f.at)}</div>
+    ${openThreads.has(pbId(f)) ? thread(f) : ''}
   </div>`;
+}
+
+/* ====== PB COMMENTS ======
+   Saved in the Google Sheet with the rest of the data, so everyone sees the same thread.
+   Posting needs the sync key once per phone (same key as syncing). */
+const QUICK = ['😂', '🔥', '🤡', '👑', '🐌', '💦'];
+const openThreads = new Set();
+const pbId = f => `${f.at}|${f.cls}|${f.track}|${f.rider}`;
+const commentsFor = f => (data.comments || []).filter(c => c.pb === pbId(f));
+const isEmoji = t => /^[\p{Extended_Pictographic}\u200d\ufe0f\s]{1,8}$/u.test(t);
+function commentBar(f) {
+  const list = commentsFor(f);
+  const emo = {};
+  list.filter(c => isEmoji(c.text)).forEach(c => { emo[c.text.trim()] = (emo[c.text.trim()] || 0) + 1; });
+  const talk = list.filter(c => !isEmoji(c.text)).length;
+  return `<div class="cbar">
+    <button class="cbtn" data-thread="${esc(pbId(f))}" aria-pressed="${openThreads.has(pbId(f))}">💬 ${talk || 'Reply'}</button>
+    ${Object.entries(emo).map(([e, n]) => `<span class="rx">${e}${n > 1 ? ' ' + n : ''}</span>`).join('')}
+  </div>`;
+}
+function thread(f) {
+  const id = pbId(f);
+  const me = store.get('me', '');
+  const list = commentsFor(f).slice().sort((a, b) => a.at.localeCompare(b.at));
+  return `<div class="thread">
+    ${list.map(c => `<div class="cm${isEmoji(c.text) ? ' emo' : ''}" style="--c:${colorOf(c.by)}">${avatar(c.by, 24)}
+      <div><div class="who">${esc(c.by)}<span>${ago(c.at)}</span></div><div class="tx">${esc(c.text)}</div></div></div>`).join('')
+      || '<div class="cas">No replies yet. Get stuck in.</div>'}
+    <div class="cbar">${QUICK.map(e => `<button class="rx" data-react="${esc(id)}" data-emoji="${e}">${e}</button>`).join('')}</div>
+    <form class="cform" data-cform="${esc(id)}"><input name="t" maxlength="200" placeholder="Say something…" autocomplete="off"><button>Send</button></form>
+    <div class="cas">Commenting as <select data-me>${['', ...data.crew].map(n => `<option${n === me ? ' selected' : ''} value="${esc(n)}">${n ? esc(n) : 'pick your name'}</option>`).join('')}</select></div>
+  </div>`;
+}
+async function postComment(pb, text) {
+  text = String(text || '').trim().slice(0, 200);
+  if (!text) return;
+  let me = store.get('me', '');
+  if (!me) { alert('Pick your name under the comments first.'); return; }
+  // the sync key is stored as plain text (shared with the setup page)
+  let key = ''; try { key = localStorage.getItem('syncKey') || ''; } catch (e) {}
+  if (!key) { key = (prompt('Enter the sync key (one time only)') || '').trim(); if (!key) return; }
+  const c = { pb, by: me, text, at: new Date().toISOString() };
+  // show it straight away
+  data.comments = (data.comments || []).concat([c]); render();
+  try {
+    const full = await (await fetch(API_URL + '?view=full', { cache: 'no-store' })).json();
+    const db = full.db;
+    if (!db || !db.app) throw new Error('no data yet');
+    db.app.comments = (db.app.comments || []).concat([c]).slice(-500);
+    const body = JSON.stringify({ key, action: 'save', db });
+    let ok = true, err = '';
+    try {
+      const j = await (await fetch(API_URL, { method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' } })).json();
+      ok = !!j.ok; err = j.error || '';
+    } catch (e) {
+      await fetch(API_URL, { method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, mode: 'no-cors' });
+    }
+    if (!ok) {
+      if (/key/i.test(err)) { try { localStorage.removeItem('syncKey'); } catch (e) {} }
+      throw new Error(err || 'not saved');
+    }
+    try { localStorage.setItem('syncKey', key); } catch (e) {}
+    data.comments = db.app.comments; store.set('payload', data);
+  } catch (e) {
+    data.comments = (data.comments || []).filter(x => x !== c); render();
+    alert('Comment not saved: ' + e.message);
+  }
 }
 
 function feedView(preview) {
@@ -696,6 +780,20 @@ document.addEventListener('click', e => {
     state.track = t.dataset.track; store.set('track', state.track); render();
     if (t.closest('.card') || t.closest('.tgrid')) window.scrollTo({ top: $('view').offsetTop - 12, behavior: 'smooth' });
   }
+});
+document.addEventListener('click', e => {
+  const th = e.target.closest('[data-thread]'), rx = e.target.closest('[data-react]');
+  if (th) { const id = th.dataset.thread; openThreads.has(id) ? openThreads.delete(id) : openThreads.add(id); render(); }
+  else if (rx) postComment(rx.dataset.react, rx.dataset.emoji);
+}, true);
+document.addEventListener('submit', e => {
+  const f = e.target.closest('[data-cform]');
+  if (!f) return;
+  e.preventDefault();
+  postComment(f.dataset.cform, f.elements.t.value);
+});
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-me]')) { store.set('me', e.target.value); }
 });
 document.getElementById('bnav').addEventListener('click', e => {
   const b = e.target.closest('[data-sec]');
