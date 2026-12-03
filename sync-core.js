@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.4';
+  const CORE_VERSION = '2.5';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -334,96 +334,6 @@
   let steam = { status: 'error', players: {} };
   try { steam = await readSteam(); } catch (e) { /* Steam problems never break the sync */ }
 
-  /* ================= 3c. MTG rider profile pages =================
-     Each rider has a public page at /rider/GAMERTAG-NUMBER (gamertag "MATROB#114" -> "MATROB-114").
-     We read the page's text and pick out riding style, ratings, pace index, hunt list and badges.
-     A copy of the page text is saved (riderDebug) so the reader can be fine-tuned. */
-  const gamertags = {};
-  boards.forEach(b => b.entries.forEach(e => { const m = crewOf(e); if (m && e.gamertag && !gamertags[m.name]) gamertags[m.name] = e.gamertag; }));
-  function pageLines(html) {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.querySelectorAll('script,style,noscript,svg').forEach(n => n.remove());
-    const out = [];
-    const walk = n => {
-      if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) out.push(t); }
-      else n.childNodes.forEach(walk);
-    };
-    walk(doc.body || doc);
-    return out;
-  }
-  function parseRider(lines) {
-    const L = lines.map(x => x.toLowerCase());
-    const idx = (re, from = 0) => { for (let i = from; i < L.length; i++) if (re.test(L[i])) return i; return -1; };
-    const numAt = i => { const m = i >= 0 && i < lines.length && lines[i].match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
-    const r = {};
-    // pace index: "Pace index · 250F" then "90.4" / "%"
-    let i = idx(/pace index/);
-    if (i >= 0) { for (let k = i + 1; k < i + 4; k++) if (/^\d+(\.\d+)?%?$/.test(lines[k] || '')) { r.pace = Number(lines[k].replace('%', '')); break; }
-                  const c = lines[i].match(/(250F|450F)/i); if (c) r.paceClass = c[1].toUpperCase(); }
-    // number-above-label stats
-    const above = (re) => { const j = idx(re); if (j > 0) return lines[j - 1]; return null; };
-    r.worldRecords = numAt(idx(/^world records?$/) - 1);
-    r.podiums = numAt(idx(/^podiums?$/) - 1);
-    r.tracksRidden = (above(/^tracks ridden$/) || '').match(/\d+\s*\/\s*\d+/) ? above(/^tracks ridden$/).replace(/\s/g, '') : null;
-    r.cleanRuns = (above(/^clean runs$/) || '').match(/\d+\s*\/\s*\d+/) ? above(/^clean runs$/).replace(/\s/g, '') : null;
-    const bi = idx(/^best\b/);
-    if (bi > 0 && /^P\d+/i.test(lines[bi - 1])) r.best = { place: lines[bi - 1], where: lines[bi].replace(/^best\s*[·:-]?\s*/i, '') };
-    // archetype
-    i = idx(/^archetype/);
-    if (i >= 0) {
-      r.archetype = lines[i + 1] || null;
-      r.archetypeDesc = lines[i + 2] && lines[i + 2].length > 25 ? lines[i + 2] : null;
-      const c = lines[i].match(/(250F|450F)/i); if (c) r.archetypeClass = c[1].toUpperCase();
-    }
-    // ratings (first occurrence after the riding style section)
-    const start = Math.max(0, idx(/riding style|archetype/));
-    r.ratings = {};
-    ['ranking', 'clean', 'discipline', 'coverage', 'consistency'].forEach(lbl => {
-      const j = idx(new RegExp('^' + lbl + '$'), start);
-      if (j >= 0) for (let k = j + 1; k < j + 3; k++) if (/^\d{1,3}$/.test(lines[k] || '')) { r.ratings[lbl] = Number(lines[k]); break; }
-    });
-    // hunt list: "0.001s" "Gap" "Rödeby CK" "Beat" "P534" "→" "P533" "Cairo"
-    r.hunt = [];
-    const hs = idx(/next places to take|hunt list/);
-    if (hs >= 0) {
-      for (let j = hs; j < Math.min(lines.length, hs + 120); j++) {
-        const g = lines[j].match(/^(\d+\.\d+)\s*s$/i);
-        if (!g) continue;
-        const seg = lines.slice(j + 1, j + 12);
-        const bt = seg.findIndex(x => /^beat$/i.test(x));
-        const ps = seg.filter(x => /^P\d+$/i.test(x));
-        if (bt < 0 || ps.length < 2) continue;
-        const track = seg.slice(0, bt).filter(x => !/^gap$/i.test(x)).join(' ');
-        const after = seg.slice(seg.indexOf(ps[1]) + 1).find(x => x && x !== '→');
-        r.hunt.push({ gap: Number(g[1]), track, from: ps[0], to: ps[1], target: after || '' });
-        if (r.hunt.length >= 6) break;
-      }
-    }
-    // badges: "Trophy cabinet" ... "3" "/" "6"  or "3 / 6"
-    i = idx(/trophy cabinet/);
-    if (i >= 0) {
-      const t = lines.slice(i, i + 6).join(' ').match(/(\d+)\s*\/\s*(\d+)/);
-      if (t) r.badges = { got: Number(t[1]), total: Number(t[2]) };
-    }
-    return r;
-  }
-  const riders = {};
-  let riderDebug = null;
-  for (const c of crew) {
-    const tag = gamertags[c.name];
-    if (!tag) continue;
-    const slug = tag.replace('#', '-');
-    try {
-      setStatus(`reading ${c.name}'s profile…`);
-      const res = await fetch('/rider/' + encodeURIComponent(slug), { credentials: 'include', cache: 'no-store' });
-      if (!res.ok) { riders[c.name] = { slug, error: 'HTTP ' + res.status }; continue; }
-      const lines = pageLines(await res.text());
-      riders[c.name] = Object.assign({ slug, url: 'https://www.motocrossthegame.com/rider/' + slug }, parseRider(lines));
-      if (!riderDebug) riderDebug = { slug, lines: lines.slice(0, 600) };
-      await sleep(GAP_MS);
-    } catch (e) { riders[c.name] = { slug, error: String(e.message || e) }; }
-  }
-
   /* ================= 4. App data + readable tabs ================= */
   // Crew tab column C (optional): a race number for the helmet, or a link to a picture.
   function readAvatars() {
@@ -476,7 +386,6 @@
     feed,
     avatars: readAvatars(),
     steam,
-    riders,
     core: CORE_VERSION,
   };
 
@@ -494,20 +403,17 @@
     'Status': [['Last sync', nowIso], ['Times saved', count], ['Riders in Crew tab', crew.length],
       ['Region', `${REGION.name} (${FILTER ? 'filtered from global board' : regionQ})`], ['Sync core', CORE_VERSION],
       ['Sync took (s)', Math.round((Date.now() - t0) / 1000)], ['Steam', steam.status]],
-    'Rider Pages': [['Rider', 'Page', 'Archetype', 'Pace %', 'Ranking', 'Clean', 'Discipline', 'Coverage', 'Consistency', 'Badges', 'Next target']]
-      .concat(Object.keys(riders).map(n => { const x = riders[n], q = x.ratings || {}, h = (x.hunt || [])[0]; return [n, x.url || x.error || '', x.archetype || '', x.pace == null ? '' : x.pace, q.ranking ?? '', q.clean ?? '', q.discipline ?? '', q.coverage ?? '', q.consistency ?? '', x.badges ? x.badges.got + '/' + x.badges.total : '', h ? `${h.gap}s behind ${h.target} on ${h.track}` : '']; })),
-    'Rider Page Text': [['Line (' + (riderDebug ? riderDebug.slug : 'none') + ')']].concat((riderDebug ? riderDebug.lines : []).map(x => [x])),
     'Steam': [['Rider', 'Steam name', 'MTG hours', 'Last 2 weeks (h)', 'Playing now', 'Profile private?']]
       .concat(Object.keys(steam.players).map(n => { const x = steam.players[n]; return [n, x.steamName, x.hours == null ? '' : x.hours, x.hours2w, x.playing || '', x.private ? 'yes' : '']; })),
   };
   // Tabs from the old version of the sheet script, cleared so they don't show stale data.
-  ['Boards', 'Riders', 'Crew Overall', 'Rank History'].forEach(n => { tabs[n] = [['No longer used. Safe to delete this tab.']]; });
+  ['Boards', 'Riders', 'Crew Overall', 'Rank History', 'Rider Pages', 'Rider Page Text'].forEach(n => { tabs[n] = [['No longer used. Safe to delete this tab.']]; });
 
   setStatus('saving…');
   await sheetPost({
     action: 'save',
     count,
-    db: { app, feed, riderDebug, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ, steamIds } },
+    db: { app, feed, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ, steamIds } },
     tabs,
   });
   return { count, secs: Math.round((Date.now() - t0) / 1000) };

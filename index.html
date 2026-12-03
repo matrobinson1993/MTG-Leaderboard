@@ -156,19 +156,6 @@
   .stat b{display:block;font:800 22px/1 var(--cond);color:var(--text)}
   .stat span{display:block;font-size:11px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
   .prof .q{font:700 13px/1.3 var(--cond);letter-spacing:.05em;text-transform:uppercase;color:var(--gold);margin-top:12px}
-  .arch{margin-top:16px;text-align:left;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-  .arch .t{font:700 11px/1 var(--cond);letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
-  .arch .n{font:800 24px/1.05 var(--cond);text-transform:uppercase;margin-top:6px}
-  .arch .d{font-size:13px;color:#c9ccd2;margin-top:6px}
-  .bars{margin-top:10px}
-  .bar-r{display:grid;grid-template-columns:96px 1fr 30px;align-items:center;gap:8px;margin-top:6px;font:700 11px/1 var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .bar-r i{display:block;height:6px;border-radius:99px;background:#2a2e35;overflow:hidden}
-  .bar-r i b{display:block;height:100%;background:var(--c)}
-  .bar-r span{text-align:right;color:var(--text);font-size:13px}
-  .hunt{margin-top:10px;text-align:left;font-size:13px;color:#d4d7dc}
-  .hunt div{padding:8px 0;border-top:1px solid var(--line)}
-  .hunt b{color:var(--accent);font-family:var(--mono)}
-  .mtglink{display:inline-block;margin-top:12px;font:700 13px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);text-decoration:none}
   .banner{background:#2a2110;border:1px solid #5a4313;color:#ffd77a;border-radius:var(--radius);padding:10px 14px;font-size:13px;margin-bottom:14px}
   .banner.err{background:#2a1212;border-color:#5a1f1f;color:#ff9c9c}
   footer{color:var(--dim);font-size:12px;text-align:center;margin-top:24px}
@@ -544,33 +531,6 @@ function profileExtra(s, all2w, hrs, name) {
   return '';
 }
 
-// From the rider's public MTG profile page (read during sync).
-const riderOf = n => data && data.riders ? data.riders[n] : null;
-function riderCard(name) {
-  const x = riderOf(name);
-  if (!x || x.error) return '';
-  const q = x.ratings || {};
-  const bars = ['ranking', 'clean', 'discipline', 'coverage', 'consistency'].filter(k => q[k] != null)
-    .map(k => `<div class="bar-r">${k}<i><b style="width:${Math.max(0, Math.min(100, q[k]))}%"></b></i><span>${q[k]}</span></div>`).join('');
-  const hunt = (x.hunt || []).slice(0, 3).map((h, i) => {
-    const quip = i ? '' : h.gap < 0.01 ? ' So close it hurts 😩' : h.gap < 0.1 ? ' Just send it 🚀' : '';
-    return `<div>🎯 <b>${h.gap.toFixed(3)}s</b> off ${esc(h.to)} on ${esc(h.track)}. Beat ${esc(h.target)}.${quip}</div>`;
-  }).join('');
-  const bits = [x.pace != null ? `⚡ ${x.pace}% of world-record pace${x.paceClass ? ' (' + x.paceClass + ')' : ''}` : '',
-                x.badges ? `🏅 ${x.badges.got}/${x.badges.total} badges` : '',
-                x.worldRecords ? `🌍 ${x.worldRecords} world record${x.worldRecords === 1 ? '' : 's'}` : '',
-                x.podiums ? `🥇 ${x.podiums} podium${x.podiums === 1 ? '' : 's'}` : ''].filter(Boolean);
-  if (!x.archetype && !bars && !hunt && !bits.length) return '';
-  return `<div class="arch">
-    ${x.archetype ? `<div class="t">Riding style${x.archetypeClass ? ' · ' + esc(x.archetypeClass) : ''}</div><div class="n">${esc(x.archetype)}</div>` : ''}
-    ${x.archetypeDesc ? `<div class="d">${esc(x.archetypeDesc)}</div>` : ''}
-    ${bars ? `<div class="bars">${bars}</div>` : ''}
-    ${bits.length ? `<div class="d" style="margin-top:10px">${bits.map(esc).join(' · ')}</div>` : ''}
-    ${hunt ? `<div class="hunt">${hunt}</div>` : ''}
-  </div>
-  ${x.url ? `<a class="mtglink" href="${esc(x.url)}" target="_blank" rel="noopener">View MTG profile ›</a>` : ''}`;
-}
-
 function profilesView() {
   const st = data.steam || { status: 'none', players: {} };
   const note = {
@@ -614,7 +574,6 @@ function profilesView() {
       <div class="ps" style="margin-top:10px">${r.wins} track win${r.wins === 1 ? '' : 's'} · ${boards.length}/${data.tracks.length} tracks ridden · ${pbs} PB${pbs === 1 ? '' : 's'} this week</div>
       ${s && s.private ? '<div class="ps">Steam game details are private, so hours are hidden.</div>' : ''}
       ${extra ? `<div class="ps" style="margin-top:8px">${esc(extra)}</div>` : ''}
-      ${riderCard(r.name)}
     </div>`;
   }).join('');
   return `${note ? `<div class="banner">${note}</div>` : ''}<section class="card" style="overflow:visible">${cards}</section>`;
