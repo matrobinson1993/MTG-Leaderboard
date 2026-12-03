@@ -585,16 +585,16 @@ async function postComment(pb, text) {
 }
 
 function feedView(preview) {
-  const all = data.feed || [];
+  const all = (data.feed || []).filter(f => f.cls === state.cls);
   if (preview) {
     if (!all.length) return '';
-    return `<section class="card"><div class="card-h"><h2>🔥 Latest PBs</h2><span class="sub">All classes</span></div>
+    return `<section class="card"><div class="card-h"><h2>🔥 Latest PBs</h2><span class="sub">${esc(state.cls)}</span></div>
       ${all.slice(0, 3).map(feedItem).join('')}
       ${all.length > 3 ? `<button class="more" data-track="feed">See all ${all.length} ›</button>` : ''}</section>`;
   }
-  return `<section class="card"><div class="card-h"><h2>🔥 PB feed</h2><span class="sub">All classes</span></div>
+  return `<section class="card"><div class="card-h"><h2>🔥 PB feed</h2><span class="sub">${esc(state.cls)}</span></div>
     ${all.length ? all.map(feedItem).join('')
-      : `<div class="none">No new PBs yet. When one of you beats a time, it shows up here after the next sync.</div>`}</section>`;
+      : `<div class="none">No ${esc(state.cls)} PBs yet. When one of you beats a time, it shows up here after the next sync.</div>`}</section>`;
 }
 
 /* ====== PROFILES (Steam hours + race stats) ====== */
