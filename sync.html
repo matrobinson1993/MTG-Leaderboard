@@ -67,7 +67,7 @@
 
   <div class="card" id="discord">
     <h2>Discord PB alerts (optional)</h2>
-    <p>New PBs get posted to a Discord channel after each sync. In Discord: <b>channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL</b>, then paste it here. It's saved privately in your Google Sheet.</p>
+    <p>New PBs get posted to a Discord channel after each sync. In Discord: <b>channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL</b>, then paste it here. It's saved in your Google Sheet, scrambled with your sync key.</p>
     <label for="dk" style="margin-top:10px">Sync key</label>
     <input id="dk" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sync key">
     <label for="hook" style="margin-top:10px">Discord webhook URL</label>
@@ -160,34 +160,45 @@ say(msg);
 setTimeout(()=>box.remove(),7000);
 })();`;
 
-// ---- Discord webhook: saved as two secrets in your Google Sheet, then a test post ----
+// ---- Discord webhook ----
+// Test-posted straight from this browser (Discord rate-limits Google's servers), then saved in the
+// sheet encrypted with the sync key so only your phones' syncs can read it.
 (() => {
   const dk = document.getElementById('dk'), hook = document.getElementById('hook'), msg = document.getElementById('hookmsg');
   try { dk.value = localStorage.getItem('syncKey') || ''; } catch (e) {}
-  const post = async body => {
-    const r = await fetch(EXEC_URL, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
-    return r.json();
-  };
+  const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+  async function encrypt(text, pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text));
+    return { salt: b64(salt), iv: b64(iv), ct: b64(ct) };
+  }
   document.getElementById('savehook').addEventListener('click', async () => {
-    const key = dk.value.trim();
-    const m = hook.value.trim().match(/discord(?:app)?\.com\/api\/webhooks\/(\d+)\/([\w-]+)/);
+    const key = dk.value.trim(), url = hook.value.trim();
     const bad = t => { msg.textContent = t; msg.style.color = '#ff6b6b'; };
     if (!key) return bad('Enter the sync key');
-    if (!m) return bad('That doesn\'t look like a Discord webhook link');
+    if (!/^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+/.test(url)) return bad('That doesn\'t look like a Discord webhook link');
     try { localStorage.setItem('syncKey', key); } catch (e) {}
-    msg.style.color = ''; msg.textContent = 'Saving…';
+    msg.style.color = ''; msg.textContent = 'Sending test…';
     try {
-      let j = await post({ key, action: 'secret', name: 'discordId', value: m[1] });
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'The Boys · MTG', content: '✅ The Boys PB alerts are connected. New PBs will show up here after each sync.' }) });
+      if (!r.ok) return bad('Discord said ' + r.status + '. Check the webhook link.');
+    } catch (e) { return bad('Couldn\'t reach Discord: ' + e.message); }
+    msg.textContent = 'Test sent. Saving…';
+    try {
+      const full = await (await fetch(EXEC_URL + '?view=full', { cache: 'no-store' })).json();
+      const db = full.db;
+      if (!db) return bad('Sync once first, then try again');
+      db.state = db.state || {};
+      db.state.discordEnc = await encrypt(url, key);
+      const j = await (await fetch(EXEC_URL, { method: 'POST', body: JSON.stringify({ key, action: 'save', db }),
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' } })).json();
       if (!j.ok) return bad('✗ ' + (j.error || 'not saved'));
-      j = await post({ key, action: 'secret', name: 'discordToken', value: m[2] });
-      if (!j.ok) return bad('✗ ' + (j.error || 'not saved'));
-      msg.textContent = 'Saved. Sending test…';
-      j = await post({ key, action: 'fetch', method: 'post',
-        url: 'https://discord.com/api/webhooks/{{secret:discordId}}/{{secret:discordToken}}',
-        payload: { username: 'The Boys · MTG', content: '✅ The Boys PB alerts are connected. New PBs will show up here after each sync.' } });
-      if (j.ok && j.status >= 200 && j.status < 300) { msg.textContent = 'Saved ✓ Check Discord for the test message'; hook.value = ''; }
-      else bad('Saved, but Discord said ' + (j.status || j.error) + '. Check the webhook link.');
-    } catch (e) { bad('Couldn\'t reach your sheet: ' + e.message); }
+      msg.textContent = 'Saved ✓ Check Discord for the test message'; hook.value = '';
+    } catch (e) { bad('Test sent, but couldn\'t save to your sheet: ' + e.message); }
   });
 })();
 

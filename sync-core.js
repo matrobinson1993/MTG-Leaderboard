@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.7';
+  const CORE_VERSION = '2.8';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -113,6 +113,14 @@
   }
 
   /* ---------- Helpers ---------- */
+  const unb64 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+  async function decryptHook(enc, pass) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(enc.salt), iterations: 100000, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(enc.iv) }, key, unb64(enc.ct));
+    return new TextDecoder().decode(pt);
+  }
   const fmt = ms => { const m = Math.floor(ms / 60000), s = ((ms % 60000) / 1000).toFixed(3).padStart(6, '0'); return `${m}:${s}`; };
   const slim = e => ({
     rank: e.rank, worldRank: e.rank, playerId: e.playerId, displayName: e.displayName, gamertag: e.gamertag,
@@ -415,37 +423,45 @@
   // Keep PB comments posted from the app: re-read them right before saving, so a
   // comment written while this sync was running isn't lost.
   let comments = (db.app && db.app.comments) || [];
-  try { const latest = await sheetGet(); comments = (latest.db && latest.db.app && latest.db.app.comments) || comments; } catch (e) {}
+  let discordEnc = st.discordEnc || null;
+  try {
+    const latest = await sheetGet();
+    comments = (latest.db && latest.db.app && latest.db.app.comments) || comments;
+    discordEnc = (latest.db && latest.db.state && latest.db.state.discordEnc) || discordEnc;
+  } catch (e) {}
   app.comments = comments;
   await sheetPost({
     action: 'save',
     count,
-    db: { app, feed, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ, steamIds } },
+    db: { app, feed, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ, steamIds, discordEnc } },
     tabs,
   });
 
   /* ---------- Discord PB alerts (optional) ----------
-     Webhook saved on the setup page as two private secrets in the sheet (discordId, discordToken).
-     Posted only after the save worked, so a failed sync never announces anything. */
-  if (newEvents.length) {
-    setStatus('posting PBs to Discord…');
-    const APP = 'https://matrobinson1993.github.io/MTG-Leaderboard/';
-    const line = f => {
-      const gain = f.oldMs == null ? '' : ` (−${((f.oldMs - f.newMs) / 1000).toFixed(3)}s)`;
-      const rank = f.oldRank != null && f.oldRank !== f.newRank ? `${REGION.short} #${f.oldRank} → #${f.newRank}` : `${REGION.short} #${f.newRank}`;
-      if (f.tookCrown) return `👑 **${f.rider}** took the crown on **${f.track}** (${f.cls}) from ${f.from}: ${fmt(f.newMs)}${gain} · ${rank}`;
-      if (f.oldMs == null) return `🆕 **${f.rider}** set a first time on **${f.track}** (${f.cls}): ${fmt(f.newMs)} · ${rank}`;
-      return `🔥 **${f.rider}** set a new PB on **${f.track}** (${f.cls}): ${fmt(f.newMs)}${gain} · ${rank}`;
-    };
-    let content = newEvents.slice(0, 15).map(line).join('\n');
-    if (newEvents.length > 15) content += `\n…and ${newEvents.length - 15} more`;
-    content += `\n<${APP}>`;
+     The webhook link is saved in the sheet encrypted with your sync key (setup page), and is posted
+     to straight from this browser: Discord rate-limits Google's shared servers, so the sheet can't.
+     Only runs after the save worked, so a failed sync never announces anything. */
+  if (newEvents.length && discordEnc) {
     try {
-      await sheetPost({
-        action: 'fetch', method: 'post',
-        url: 'https://discord.com/api/webhooks/{{secret:discordId}}/{{secret:discordToken}}',
-        payload: { username: 'The Boys · MTG', content: content.slice(0, 1990) },
-      });
+      setStatus('posting PBs to Discord…');
+      const hook = await decryptHook(discordEnc, ctx.KEY);
+      const APP = 'https://matrobinson1993.github.io/MTG-Leaderboard/';
+      const line = f => {
+        const gain = f.oldMs == null ? '' : ` (−${((f.oldMs - f.newMs) / 1000).toFixed(3)}s)`;
+        const rank = f.oldRank != null && f.oldRank !== f.newRank ? `${REGION.short} #${f.oldRank} → #${f.newRank}` : `${REGION.short} #${f.newRank}`;
+        if (f.tookCrown) return `👑 **${f.rider}** took the crown on **${f.track}** (${f.cls}) from ${f.from}: ${fmt(f.newMs)}${gain} · ${rank}`;
+        if (f.oldMs == null) return `🆕 **${f.rider}** set a first time on **${f.track}** (${f.cls}): ${fmt(f.newMs)} · ${rank}`;
+        return `🔥 **${f.rider}** set a new PB on **${f.track}** (${f.cls}): ${fmt(f.newMs)}${gain} · ${rank}`;
+      };
+      let content = newEvents.slice(0, 15).map(line).join('\n');
+      if (newEvents.length > 15) content += `\n…and ${newEvents.length - 15} more`;
+      content += `\n<${APP}>`;
+      const body = JSON.stringify({ username: 'The Boys · MTG', content: content.slice(0, 1990) });
+      try {
+        await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      } catch (e) {
+        await ctx.request({ method: 'POST', url: hook, headers: { 'Content-Type': 'application/json' }, data: body });
+      }
     } catch (e) { /* Discord problems never break the sync */ }
   }
   return { count, secs: Math.round((Date.now() - t0) / 1000) };
