@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.12';
+  const CORE_VERSION = '2.13';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -231,7 +231,7 @@
   const cur = {};                                       // "250F|Track|key" -> {ms, rank, name, setOn}
   boards.forEach(b => b.entries.forEach(e => {
     const m = crewOf(e);
-    if (m) cur[`${b.cls.name}|${b.track.name}|${m.key}`] = { ms: e.timeMs, rank: e.rank, name: m.name, setOn: e.recordedAt || '' };
+    if (m) cur[`${b.cls.name}|${b.track.name}|${m.key}`] = { ms: e.timeMs, rank: e.rank, worldRank: e.worldRank, name: m.name, setOn: e.recordedAt || '' };
   }));
   const split = k => { const i = k.lastIndexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; };
   const leaders = snap => {
@@ -261,6 +261,9 @@
         at: nowIso, cls, track, rider: v.name,
         oldMs: p ? p.ms : null, newMs: v.ms, oldRank: p ? p.rank : null, newRank: v.rank,
         tookCrown: !!took, from: took ? before[board].name : null, setOn: v.setOn,
+        worldRank: v.worldRank || null,
+        ausTop: v.rank === 1 && (!p || p.rank !== 1),                                   // new Aussie #1
+        wr: v.worldRank === 1 && (!p || p.worldRank !== 1),                             // new world record
       });
     });
     newEvents = events;
@@ -455,7 +458,12 @@
         if (f.oldMs == null) return `🆕 **${nm(f.rider)}** set a first time on **${f.track}** (${f.cls}): ${fmt(f.newMs)}`;
         return `🔥 **${nm(f.rider)}** set a new PB on **${f.track}** (${f.cls}): ${fmt(f.newMs)}${gain}`;
       };
-      let content = newEvents.slice(0, 15).map(line).join('\n');
+      // Australian #1 or world record: full-caps hype up top.
+      const up = t => String(t).toUpperCase();
+      const hype = newEvents.filter(f => f.ausTop || f.wr).map(f => f.wr
+        ? `🌍🌍🌍 **HOLY FUCK. WORLD RECORD.** 🌍🌍🌍\n**${up(nm(f.rider))}** IS THE **FASTEST HUMAN ON THE PLANET** ON **${up(f.track)}** (${f.cls})!!! ${fmt(f.newMs)} 🏆🐐🔥\nTHE WHOLE WORLD IS RACING FOR SECOND.`
+        : `🚨🚨🚨 **HOLY FUCK** 🚨🚨🚨\n**${up(nm(f.rider))}** JUST WENT **AUSTRALIAN NUMBER ONE** ON **${up(f.track)}** (${f.cls})!!! ${fmt(f.newMs)} 🇦🇺🏆🐐\nFASTEST IN THE COUNTRY. EVERYONE ELSE IS RACING FOR SECOND.`);
+      let content = (hype.length ? hype.join('\n\n') + '\n\n' : '') + newEvents.slice(0, 15).map(line).join('\n');
       if (newEvents.length > 15) content += `\n…and ${newEvents.length - 15} more`;
       content += `\n<${APP}>`;
       // Fastest of the boys on every track, one embed per class.

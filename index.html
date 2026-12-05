@@ -190,6 +190,19 @@
   .cform button{padding:0 14px;border-radius:10px;background:var(--accent);color:#111;font:800 14px/1 var(--cond);text-transform:uppercase}
   .cas{font-size:12px;color:var(--muted);margin-top:8px}
   .cas select{background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:3px 6px}
+  /* Aussie #1 / world record */
+  .feed-i.goat{background:linear-gradient(135deg,rgba(255,201,60,.28),rgba(255,90,31,.12) 60%,transparent);box-shadow:inset 0 0 0 2px var(--gold)}
+  .goat-t{font:800 15px/1.1 var(--cond);letter-spacing:.06em;color:var(--gold);text-transform:uppercase;margin-bottom:4px}
+  .hype{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:radial-gradient(circle at 50% 42%,rgba(90,62,8,.98),rgba(13,14,16,.99) 72%);animation:hypein .35s ease-out}
+  .hype .box{text-align:center;max-width:420px}
+  .hype .big{font:900 44px/0.95 var(--cond);letter-spacing:.02em;color:var(--gold);text-shadow:0 4px 0 #7a4a00,0 0 30px rgba(255,201,60,.6);animation:shake .5s 2}
+  .hype .who{font:800 26px/1.1 var(--cond);text-transform:uppercase;margin-top:16px}
+  .hype .sub{font:700 16px/1.3 var(--cond);letter-spacing:.06em;text-transform:uppercase;color:#ffd77a;margin-top:10px}
+  .hype .tap{font-size:13px;color:var(--muted);margin-top:22px}
+  .hype canvas{position:fixed;inset:0;pointer-events:none}
+  @keyframes hypein{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
+  @keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg) scale(1.05)}75%{transform:rotate(3deg) scale(1.05)}}
   .banner{background:#2a2110;border:1px solid #5a4313;color:#ffd77a;border-radius:var(--radius);padding:10px 14px;font-size:13px;margin-bottom:14px}
   .banner.err{background:#2a1212;border-color:#5a1f1f;color:#ff9c9c}
   footer{color:var(--dim);font-size:12px;text-align:center;margin-top:24px}
@@ -440,6 +453,7 @@ function render() {
   $('crew').style.display = sec === 'tracks' ? '' : 'none';
   $('tabs').innerHTML = sec !== 'tracks' ? '' : trackGrid();
 
+  setTimeout(checkHype, 300);
   $('view').innerHTML = state.track === 'overview' ? overview() : state.track === 'feed' ? feedView(false)
     : state.track === 'h2h' ? h2hView() : state.track === 'profiles' ? profilesView() : trackView(state.track);
 }
@@ -487,6 +501,40 @@ function trackGrid() {
   return `<div class="tgrid"><button class="all" data-track="overview" aria-pressed="${state.track === 'overview'}">All tracks</button>${tiles}</div>`;
 }
 
+/* ====== HYPE: new Aussie #1 or world record, shown once per phone ====== */
+function checkHype() {
+  const seen = store.get('hypeSeen', []);
+  const f = (data.feed || []).find(x => (x.ausTop || x.wr) && Date.now() - new Date(x.at) < 3 * 86400000 && !seen.includes(pbId(x)));
+  if (!f || document.querySelector('.hype')) return;
+  store.set('hypeSeen', seen.concat([pbId(f)]).slice(-50));
+  const el = document.createElement('div');
+  el.className = 'hype';
+  el.innerHTML = `<canvas></canvas><div class="box">
+    <div class="big">${f.wr ? '🌍 HOLY FUCK 🌍<br>WORLD RECORD' : '🚨 HOLY FUCK 🚨<br>AUSTRALIAN #1'}</div>
+    <div style="margin-top:64px">${avatarHat(f.rider, 120, 'king')}</div>
+    <div class="who">${esc(f.rider)}</div>
+    <div class="sub">${f.wr ? 'FASTEST HUMAN ON THE PLANET' : 'FASTEST IN THE COUNTRY'} ON ${esc(f.track.toUpperCase())} (${esc(f.cls)})<br>${esc(fmt(f.newMs))} 🏆🐐</div>
+    <div class="sub">EVERYONE ELSE IS RACING FOR SECOND</div>
+    <div class="tap">tap to close</div></div>`;
+  el.addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
+  confetti(el.querySelector('canvas'));
+}
+function confetti(cv) {
+  const ctx = cv.getContext('2d'), W = cv.width = innerWidth, H = cv.height = innerHeight;
+  const cols = ['#ffc93c', '#ff5a1f', '#2ec4ff', '#b8f03c', '#ffffff', '#e86bff'];
+  const ps = Array.from({ length: 180 }, () => ({ x: Math.random() * W, y: -20 - Math.random() * H, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+    vy: 2 + Math.random() * 4, vx: -1.5 + Math.random() * 3, r: Math.random() * 6, vr: -.2 + Math.random() * .4, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const end = Date.now() + 6000;
+  (function tick() {
+    if (!cv.isConnected) return;
+    ctx.clearRect(0, 0, W, H);
+    ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += p.vr; if (p.y > H + 20 && Date.now() < end) { p.y = -20; p.x = Math.random() * W; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); });
+    if (ps.some(p => p.y < H + 20)) requestAnimationFrame(tick);
+  })();
+}
+
 function moveTag(m) {
   if (!m) return '';
   return m > 0 ? `<span class="mv up">▲${num(m)}</span>` : `<span class="mv down">▼${num(-m)}</span>`;
@@ -505,9 +553,10 @@ function feedItem(f) {
   const quip = f.tookCrown
     ? `👑 Took the crown from ${esc(f.from)}. ${esc(pick(BANTER.crown, seed).replace('{x}', f.from))}`
     : esc(pick(first ? BANTER.firstTime : BANTER.pb, seed));
-  return `<div class="feed-i${f.tookCrown ? ' crown' : ''}" style="--c:${colorOf(f.rider)}">
+  const goat = f.wr ? '🌍 WORLD RECORD. HOLY FUCK 🏆' : f.ausTop ? '🇦🇺 AUSTRALIAN NUMBER ONE. HOLY FUCK 🐐' : '';
+  return `<div class="feed-i${goat ? ' goat' : f.tookCrown ? ' crown' : ''}" style="--c:${colorOf(f.rider)}">
     <div class="ic">${avatar(f.rider, 40)}</div>
-    <div><div class="h">${ic} ${esc(f.rider)} <span style="color:var(--muted);font-weight:500">· ${esc(f.track)} ${esc(f.cls)}</span></div>
+    <div>${goat ? `<div class="goat-t">${goat}</div>` : ''}<div class="h">${ic} ${esc(f.rider)} <span style="color:var(--muted);font-weight:500">· ${esc(f.track)} ${esc(f.cls)}</span></div>
       <div class="l">${what}${rank}</div>
       <div class="q">${quip}</div>
       ${commentBar(f)}</div>
