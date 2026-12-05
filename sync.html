@@ -73,6 +73,7 @@
     <label for="hook" style="margin-top:10px">Discord webhook URL</label>
     <input id="hook" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…">
     <button class="btn" id="savehook">Save &amp; send test</button><span class="ok" id="hookmsg"></span>
+    <div style="margin-top:14px"><button class="btn ghost" id="poststand">Post current standings</button><span class="ok" id="standmsg"></span></div>
   </div>
 
   <details style="margin-top:22px">
@@ -199,6 +200,45 @@ setTimeout(()=>box.remove(),7000);
       if (!j.ok) return bad('✗ ' + (j.error || 'not saved'));
       msg.textContent = 'Saved ✓ Check Discord for the test message'; hook.value = '';
     } catch (e) { bad('Test sent, but couldn\'t save to your sheet: ' + e.message); }
+  });
+})();
+
+// ---- Post current standings to Discord (fastest of the boys on each track) ----
+(() => {
+  const msg = document.getElementById('standmsg');
+  const unb64 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+  async function decrypt(enc, pass) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(enc.salt), iterations: 100000, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(enc.iv) }, key, unb64(enc.ct)));
+  }
+  document.getElementById('poststand').addEventListener('click', async () => {
+    const bad = t => { msg.textContent = t; msg.style.color = '#ff6b6b'; };
+    const key = document.getElementById('dk').value.trim();
+    if (!key) return bad('Enter the sync key above');
+    msg.style.color = ''; msg.textContent = 'Posting…';
+    try {
+      const full = await (await fetch(EXEC_URL + '?view=full', { cache: 'no-store' })).json();
+      const db = full.db || {}, app = db.app, enc = db.state && db.state.discordEnc;
+      if (!app || !app.boards) return bad('No times yet. Sync first');
+      if (!enc) return bad('Save the Discord webhook first');
+      let hook;
+      try { hook = await decrypt(enc, key); } catch (e) { return bad('Wrong sync key'); }
+      const short = (app.region && app.region.short) || 'AUS';
+      const embeds = app.classes.map(cls => ({
+        title: `👑 ${cls}: fastest on each track`,
+        color: cls === '250F' ? 0xff5a1f : 0x2ec4ff,
+        description: app.boards.filter(b => b.cls === cls).map(b => {
+          const best = [...b.crew].sort((x, y) => x.ms - y.ms)[0];
+          return best ? `**${b.track}**: ${best.crew} ${best.time} · ${short} #${best.rank}` : `**${b.track}**: no times yet`;
+        }).join('\n'),
+      }));
+      const r = await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'The Boys · MTG', content: '📋 Current standings\n<https://matrobinson1993.github.io/MTG-Leaderboard/>', embeds }) });
+      if (!r.ok) return bad('Discord said ' + r.status);
+      msg.textContent = 'Posted ✓';
+    } catch (e) { bad('Couldn\'t post: ' + e.message); }
   });
 })();
 
