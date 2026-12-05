@@ -231,7 +231,7 @@ setTimeout(()=>box.remove(),7000);
         color: cls === '250F' ? 0xff5a1f : 0x2ec4ff,
         description: app.boards.filter(b => b.cls === cls).map(b => {
           const best = [...b.crew].sort((x, y) => x.ms - y.ms)[0];
-          return best ? `**${b.track}**: ${best.crew} ${best.time} · ${short} #${best.rank}` : `**${b.track}**: no times yet`;
+          return best ? `**${b.track}**: ${best.crew} ${best.time}` : `**${b.track}**: no times yet`;
         }).join('\n'),
       }));
       const r = await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' },

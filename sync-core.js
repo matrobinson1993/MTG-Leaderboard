@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.9';
+  const CORE_VERSION = '2.10';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -448,10 +448,9 @@
       const APP = 'https://matrobinson1993.github.io/MTG-Leaderboard/';
       const line = f => {
         const gain = f.oldMs == null ? '' : ` (−${((f.oldMs - f.newMs) / 1000).toFixed(3)}s)`;
-        const rank = f.oldRank != null && f.oldRank !== f.newRank ? `${REGION.short} #${f.oldRank} → #${f.newRank}` : `${REGION.short} #${f.newRank}`;
-        if (f.tookCrown) return `👑 **${f.rider}** took the crown on **${f.track}** (${f.cls}) from ${f.from}: ${fmt(f.newMs)}${gain} · ${rank}`;
-        if (f.oldMs == null) return `🆕 **${f.rider}** set a first time on **${f.track}** (${f.cls}): ${fmt(f.newMs)} · ${rank}`;
-        return `🔥 **${f.rider}** set a new PB on **${f.track}** (${f.cls}): ${fmt(f.newMs)}${gain} · ${rank}`;
+          if (f.tookCrown) return `👑 **${f.rider}** took the crown on **${f.track}** (${f.cls}) from ${f.from}: ${fmt(f.newMs)}${gain}`;
+        if (f.oldMs == null) return `🆕 **${f.rider}** set a first time on **${f.track}** (${f.cls}): ${fmt(f.newMs)}`;
+        return `🔥 **${f.rider}** set a new PB on **${f.track}** (${f.cls}): ${fmt(f.newMs)}${gain}`;
       };
       let content = newEvents.slice(0, 15).map(line).join('\n');
       if (newEvents.length > 15) content += `\n…and ${newEvents.length - 15} more`;
@@ -462,7 +461,7 @@
         color: cls.name === '250F' ? 0xff5a1f : 0x2ec4ff,
         description: appBoards.filter(b => b.cls === cls.name).map(b => {
           const best = [...b.crew].sort((x, y) => x.ms - y.ms)[0];
-          return best ? `**${b.track}**: ${best.crew} ${best.time} · ${REGION.short} #${best.rank}` : `**${b.track}**: no times yet`;
+          return best ? `**${b.track}**: ${best.crew} ${best.time}` : `**${b.track}**: no times yet`;
         }).join('\n'),
       }));
       const body = JSON.stringify({ username: 'The Boys · MTG', content: content.slice(0, 1990), embeds });
