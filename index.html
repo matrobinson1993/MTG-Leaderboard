@@ -551,7 +551,7 @@ async function postComment(pb, text) {
   text = String(text || '').trim().slice(0, 200);
   if (!text) return;
   let me = store.get('me', '');
-  if (!me) { alert('Pick your name under the comments first.'); return; }
+  if (!me || !data.crew.includes(me)) { alert('Pick your name under the comments first.'); return; }
   // the sync key is stored as plain text (shared with the setup page)
   let key = ''; try { key = localStorage.getItem('syncKey') || ''; } catch (e) {}
   if (!key) { key = (prompt('Enter the sync key (one time only)') || '').trim(); if (!key) return; }

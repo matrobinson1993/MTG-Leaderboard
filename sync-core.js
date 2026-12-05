@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.11';
+  const CORE_VERSION = '2.12';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -132,7 +132,9 @@
   /* ================= 1. Read the sheet ================= */
   setStatus('reading your sheet…');
   const full = await sheetGet();
-  const crew = full.crew || [];                         // [{key, name}]
+  // Display names never show gamertag numbers: "MATROB#114" -> "MATROB"
+  const strip = n => n == null ? n : String(n).replace(/#\d+$/, '');
+  const crew = (full.crew || []).map(c => ({ key: c.key, name: strip(c.name) }));   // [{key, name}]
   const db = full.db || {};
   const st = db.state || {};
   const lastRank = st.lastRank || {}, noTime = st.noTime || {}, lastTotal = st.lastTotal || {};
@@ -241,7 +243,7 @@
     return L;
   };
 
-  let feed = db.feed || [];
+  let feed = (db.feed || []).map(f => Object.assign({}, f, { rider: strip(f.rider), from: strip(f.from) }));
   let newEvents = [];
   const prev = st.snap;
   if (prev) {
@@ -364,7 +366,7 @@
   const toEntry = (e, wrMs) => {
     const m = crewOf(e);
     return {
-      rank: e.rank, worldRank: e.worldRank, rider: e.gamertag || e.displayName || '(unknown)', country: e.country || '',
+      rank: e.rank, worldRank: e.worldRank, rider: strip(e.gamertag || e.displayName || '(unknown)'), country: e.country || '',
       time: fmt(e.timeMs), ms: e.timeMs, gap: wrMs != null && e.rank !== 1 ? '+' + ((e.timeMs - wrMs) / 1000).toFixed(3) : '',
       clean: !e.crashes && !e.penaltyMs && !e.incidentPoints, crashes: e.crashes || 0, penalty: (e.penaltyMs || 0) / 1000,
       bike: e.bikeModel || '', date: e.recordedAt || '', crew: m ? m.name : null,
@@ -429,7 +431,7 @@
     comments = (latest.db && latest.db.app && latest.db.app.comments) || comments;
     discordEnc = (latest.db && latest.db.state && latest.db.state.discordEnc) || discordEnc;
   } catch (e) {}
-  app.comments = comments;
+  app.comments = comments.map(c => Object.assign({}, c, { by: strip(c.by) }));
   await sheetPost({
     action: 'save',
     count,
