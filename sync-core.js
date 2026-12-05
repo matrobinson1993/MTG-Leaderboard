@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.6';
+  const CORE_VERSION = '2.7';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -234,6 +234,7 @@
   };
 
   let feed = db.feed || [];
+  let newEvents = [];
   const prev = st.snap;
   if (prev) {
     const known = new Set(Object.keys(prev).map(k => split(k)[1]));
@@ -252,6 +253,7 @@
         tookCrown: !!took, from: took ? before[board].name : null, setOn: v.setOn,
       });
     });
+    newEvents = events;
     feed = events.concat(feed).slice(0, FEED_MAX);
   }
 
@@ -421,5 +423,30 @@
     db: { app, feed, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ, steamIds } },
     tabs,
   });
+
+  /* ---------- Discord PB alerts (optional) ----------
+     Webhook saved on the setup page as two private secrets in the sheet (discordId, discordToken).
+     Posted only after the save worked, so a failed sync never announces anything. */
+  if (newEvents.length) {
+    setStatus('posting PBs to Discord…');
+    const APP = 'https://matrobinson1993.github.io/MTG-Leaderboard/';
+    const line = f => {
+      const gain = f.oldMs == null ? '' : ` (−${((f.oldMs - f.newMs) / 1000).toFixed(3)}s)`;
+      const rank = f.oldRank != null && f.oldRank !== f.newRank ? `${REGION.short} #${f.oldRank} → #${f.newRank}` : `${REGION.short} #${f.newRank}`;
+      if (f.tookCrown) return `👑 **${f.rider}** took the crown on **${f.track}** (${f.cls}) from ${f.from}: ${fmt(f.newMs)}${gain} · ${rank}`;
+      if (f.oldMs == null) return `🆕 **${f.rider}** set a first time on **${f.track}** (${f.cls}): ${fmt(f.newMs)} · ${rank}`;
+      return `🔥 **${f.rider}** set a new PB on **${f.track}** (${f.cls}): ${fmt(f.newMs)}${gain} · ${rank}`;
+    };
+    let content = newEvents.slice(0, 15).map(line).join('\n');
+    if (newEvents.length > 15) content += `\n…and ${newEvents.length - 15} more`;
+    content += `\n<${APP}>`;
+    try {
+      await sheetPost({
+        action: 'fetch', method: 'post',
+        url: 'https://discord.com/api/webhooks/{{secret:discordId}}/{{secret:discordToken}}',
+        payload: { username: 'The Boys · MTG', content: content.slice(0, 1990) },
+      });
+    } catch (e) { /* Discord problems never break the sync */ }
+  }
   return { count, secs: Math.round((Date.now() - t0) / 1000) };
 })
