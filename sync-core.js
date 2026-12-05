@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.8';
+  const CORE_VERSION = '2.9';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -456,7 +456,16 @@
       let content = newEvents.slice(0, 15).map(line).join('\n');
       if (newEvents.length > 15) content += `\n…and ${newEvents.length - 15} more`;
       content += `\n<${APP}>`;
-      const body = JSON.stringify({ username: 'The Boys · MTG', content: content.slice(0, 1990) });
+      // Fastest of the boys on every track, one embed per class.
+      const embeds = CLASSES.map(cls => ({
+        title: `👑 ${cls.name}: fastest on each track`,
+        color: cls.name === '250F' ? 0xff5a1f : 0x2ec4ff,
+        description: appBoards.filter(b => b.cls === cls.name).map(b => {
+          const best = [...b.crew].sort((x, y) => x.ms - y.ms)[0];
+          return best ? `**${b.track}**: ${best.crew} ${best.time} · ${REGION.short} #${best.rank}` : `**${b.track}**: no times yet`;
+        }).join('\n'),
+      }));
+      const body = JSON.stringify({ username: 'The Boys · MTG', content: content.slice(0, 1990), embeds });
       try {
         await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       } catch (e) {
