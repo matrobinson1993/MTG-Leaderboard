@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.13';
+  const CORE_VERSION = '2.14';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -78,7 +78,19 @@
       await sleep(ms);
       return get(q, t, c, o, l, tries + 1);
     }
-    if (!r.ok) { const err = new Error(`site said HTTP ${r.status}`); err.status = r.status; throw err; }
+    // Site temporarily unavailable (502/503/504): wait 5s, then 15s, then give up politely.
+    if ([502, 503, 504].includes(r.status) && tries < 2) {
+      const ms = tries ? 15000 : 5000;
+      setStatus(`game site is busy (HTTP ${r.status}), trying again in ${ms / 1000}s…`);
+      nextSlot = Math.max(nextSlot, Date.now() + ms);
+      await sleep(ms);
+      return get(q, t, c, o, l, tries + 1);
+    }
+    if (!r.ok) {
+      const msg = r.status >= 500 ? `the game site is down or busy right now (HTTP ${r.status}). Try again in a few minutes`
+        : `site said HTTP ${r.status}`;
+      const err = new Error(msg); err.status = r.status; throw err;
+    }
     return r.json();
   }
 
