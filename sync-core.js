@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.14';
+  const CORE_VERSION = '2.15';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -274,6 +274,7 @@
         oldMs: p ? p.ms : null, newMs: v.ms, oldRank: p ? p.rank : null, newRank: v.rank,
         tookCrown: !!took, from: took ? before[board].name : null, setOn: v.setOn,
         worldRank: v.worldRank || null,
+        leaderNow: !!(after[board] && after[board].key === key),                      // now fastest of the boys here
         ausTop: v.rank === 1 && (!p || p.rank !== 1),                                   // new Aussie #1
         wr: v.worldRank === 1 && (!p || p.worldRank !== 1),                             // new world record
       });
@@ -458,7 +459,9 @@
      The webhook link is saved in the sheet encrypted with your sync key (setup page), and is posted
      to straight from this browser: Discord rate-limits Google's shared servers, so the sheet can't.
      Only runs after the save worked, so a failed sync never announces anything. */
-  if (newEvents.length && discordEnc) {
+  // Only post when the fastest time among the boys changes on a track (new leader, or the leader got faster).
+  const topChanges = newEvents.filter(f => f.leaderNow);
+  if (topChanges.length && discordEnc) {
     try {
       setStatus('posting PBs to Discord…');
       const hook = await decryptHook(discordEnc, ctx.KEY);
@@ -468,15 +471,15 @@
         const gain = f.oldMs == null ? '' : ` (−${((f.oldMs - f.newMs) / 1000).toFixed(3)}s)`;
           if (f.tookCrown) return `👑 **${nm(f.rider)}** took the crown on **${f.track}** (${f.cls}) from ${nm(f.from)}: ${fmt(f.newMs)}${gain}`;
         if (f.oldMs == null) return `🆕 **${nm(f.rider)}** set a first time on **${f.track}** (${f.cls}): ${fmt(f.newMs)}`;
-        return `🔥 **${nm(f.rider)}** set a new PB on **${f.track}** (${f.cls}): ${fmt(f.newMs)}${gain}`;
+        return `⏱️ **${nm(f.rider)}** lowered the top time on **${f.track}** (${f.cls}): ${fmt(f.newMs)}${gain}`;
       };
       // Australian #1 or world record: full-caps hype up top.
       const up = t => String(t).toUpperCase();
-      const hype = newEvents.filter(f => f.ausTop || f.wr).map(f => f.wr
+      const hype = topChanges.filter(f => f.ausTop || f.wr).map(f => f.wr
         ? `🌍🌍🌍 **HOLY FUCK. WORLD RECORD.** 🌍🌍🌍\n**${up(nm(f.rider))}** IS THE **FASTEST HUMAN ON THE PLANET** ON **${up(f.track)}** (${f.cls})!!! ${fmt(f.newMs)} 🏆🐐🔥\nTHE WHOLE WORLD IS RACING FOR SECOND.`
         : `🚨🚨🚨 **HOLY FUCK** 🚨🚨🚨\n**${up(nm(f.rider))}** JUST WENT **AUSTRALIAN NUMBER ONE** ON **${up(f.track)}** (${f.cls})!!! ${fmt(f.newMs)} 🇦🇺🏆🐐\nFASTEST IN THE COUNTRY. EVERYONE ELSE IS RACING FOR SECOND.`);
-      let content = (hype.length ? hype.join('\n\n') + '\n\n' : '') + newEvents.slice(0, 15).map(line).join('\n');
-      if (newEvents.length > 15) content += `\n…and ${newEvents.length - 15} more`;
+      let content = (hype.length ? hype.join('\n\n') + '\n\n' : '') + topChanges.slice(0, 15).map(line).join('\n');
+      if (topChanges.length > 15) content += `\n…and ${topChanges.length - 15} more`;
       content += `\n<${APP}>`;
       // Fastest of the boys on every track, one embed per class.
       const embeds = CLASSES.map(cls => ({
