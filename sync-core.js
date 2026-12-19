@@ -15,7 +15,7 @@
  */
 (async function (ctx) {
   'use strict';
-  const CORE_VERSION = '2.15';
+  const CORE_VERSION = '2.16';
 
   /* ====== SETTINGS ====== */
   const TOP_N = 25;
@@ -43,6 +43,8 @@
   /* ====================== */
 
   const { setStatus, sleep } = ctx;
+  if (window.__mxCoreRunning) throw new Error('a sync is already running in this tab');
+  window.__mxCoreRunning = true;
   const t0 = Date.now();
 
   /* ---------- Google Sheet ---------- */
@@ -442,16 +444,27 @@
   // comment written while this sync was running isn't lost.
   let comments = (db.app && db.app.comments) || [];
   let discordEnc = st.discordEnc || null;
+  let discordPosted = st.discordPosted || [];
+  let discordClaim = st.discordClaim || null;
   try {
     const latest = await sheetGet();
     comments = (latest.db && latest.db.app && latest.db.app.comments) || comments;
     discordEnc = (latest.db && latest.db.state && latest.db.state.discordEnc) || discordEnc;
+    discordPosted = (latest.db && latest.db.state && latest.db.state.discordPosted) || discordPosted;
+    discordClaim = (latest.db && latest.db.state && latest.db.state.discordClaim) || discordClaim;
   } catch (e) {}
+  // Discord: only post top-time changes nobody has posted yet (two syncs at once won't double up).
+  // The list is saved with this sync *before* posting, so a second sync sees it and skips.
+  const evKey = f => `${f.cls}|${f.track}|${f.rider}|${f.newMs}`;
+  const toPost = newEvents.filter(f => f.leaderNow && !discordPosted.includes(evKey(f)));
+  discordPosted = discordPosted.concat(toPost.map(evKey)).slice(-300);
+  const myClaim = Math.random().toString(36).slice(2);
+  if (toPost.length) discordClaim = myClaim;   // if two syncs race, whoever saves last does the posting
   app.comments = comments.map(c => Object.assign({}, c, { by: strip(c.by) }));
   await sheetPost({
     action: 'save',
     count,
-    db: { app, feed, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ, steamIds, discordEnc } },
+    db: { app, feed, state: { snap: cur, rankHist: hist, lastRank, noTime, lastTotal, regionQ, steamIds, discordEnc, discordPosted, discordClaim } },
     tabs,
   });
 
@@ -460,9 +473,12 @@
      to straight from this browser: Discord rate-limits Google's shared servers, so the sheet can't.
      Only runs after the save worked, so a failed sync never announces anything. */
   // Only post when the fastest time among the boys changes on a track (new leader, or the leader got faster).
-  const topChanges = newEvents.filter(f => f.leaderNow);
+  const topChanges = toPost;
   if (topChanges.length && discordEnc) {
     try {
+      await sleep(2500);
+      const check = await sheetGet();
+      if (((check.db || {}).state || {}).discordClaim !== myClaim) throw new Error('another sync is posting this');
       setStatus('posting PBs to Discord…');
       const hook = await decryptHook(discordEnc, ctx.KEY);
       const APP = 'https://matrobinson1993.github.io/MTG-Leaderboard/';
@@ -491,12 +507,9 @@
         }).join('\n'),
       }));
       const body = JSON.stringify({ username: 'The Boys · MTG', content: content.slice(0, 1990), embeds });
-      try {
-        await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-      } catch (e) {
-        await ctx.request({ method: 'POST', url: hook, headers: { 'Content-Type': 'application/json' }, data: body });
-      }
+      await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });   // one attempt only
     } catch (e) { /* Discord problems never break the sync */ }
   }
+  window.__mxCoreRunning = false;
   return { count, secs: Math.round((Date.now() - t0) / 1000) };
 })
